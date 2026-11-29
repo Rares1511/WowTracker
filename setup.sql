@@ -1,20 +1,24 @@
 -- Run once in Supabase: Dashboard -> SQL Editor -> New query -> paste -> Run.
+-- Already ran the old version? Run this line first. It DELETES all characters and runs:
+--   drop table if exists runs, characters;
 
 create table characters (
   id bigint generated always as identity primary key,
   player text not null check (char_length(player) between 1 and 40),
-  name text not null check (char_length(name) between 1 and 40),
-  realm text check (char_length(realm) <= 40),
-  class text check (char_length(class) <= 30),
-  level int check (level between 1 and 100),
-  created_at timestamptz not null default now()
+  first_name text not null check (first_name ~ '^[[:alpha:]]{2,12}$'),
+  last_name text not null check (last_name ~ '^[[:alpha:]]{2,12}$'),
+  faction text not null check (faction in ('Alliance','Horde')),
+  class text not null check (class in ('Druid','Hunter','Mage','Paladin','Priest','Rogue','Shaman','Warlock','Warrior')),
+  level int check (level between 1 and 60),
+  created_at timestamptz not null default now(),
+  unique (first_name, last_name)
 );
 
 create table runs (
   id bigint generated always as identity primary key,
   character_id bigint not null references characters(id) on delete cascade,
+  -- shortcut: dungeon names are only checked by the page's list, so new dungeons need no database change
   dungeon text not null check (char_length(dungeon) between 1 and 60),
-  difficulty text not null check (difficulty in ('Normal','Heroic','Mythic','Mythic+')),
   done_on date not null default current_date
 );
 

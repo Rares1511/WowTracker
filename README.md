@@ -19,5 +19,5 @@ GitHub Pages only serves static files and can't save anything, so the shared dat
 ## Notes
 
 - Anyone with the link can add or delete entries. That's fine for a friend group, but keep the link inside the group.
-- Dungeon names are typed in, and names logged before show up as suggestions. Case and extra spaces are ignored when matching.
+- Dungeons, classes and factions come from WoW Forever (launch, Nov 2026). When new dungeons release, add them to the `DUNGEONS` list in `index.html`.
 - Free Supabase projects pause after a week with no visits. Open the dashboard and restore the project if the page stops loading.

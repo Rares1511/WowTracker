@@ -49,7 +49,7 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
 <main>
   <header>
     <h1>Dungeon Lockout Board</h1>
-    <p>Check who still needs a dungeon before you run it solo.</p>
+    <p>WoW Forever: check who still needs a dungeon before you run it solo.</p>
     <p id="status" class="msg" role="status"></p>
   </header>
 
@@ -57,7 +57,6 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
     <h2 id="h-check">Can I solo it?</h2>
     <form id="check" onsubmit="return false">
       <label>Dungeon <input id="c-dungeon" list="dungeons" placeholder="Type a dungeon"></label>
-      <label>Difficulty <select id="c-diff"></select></label>
     </form>
     <p id="verdict" class="verdict"></p>
     <div class="scroll"><table id="check-table"></table></div>
@@ -67,8 +66,7 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
     <h2 id="h-log">Log a run</h2>
     <form id="log">
       <label>Character <select id="l-char" required></select></label>
-      <label>Dungeon <input id="l-dungeon" list="dungeons" maxlength="60" required></label>
-      <label>Difficulty <select id="l-diff"></select></label>
+      <label>Dungeon <input id="l-dungeon" list="dungeons" placeholder="Search dungeons" required></label>
       <label>Date <input id="l-date" type="date" required></label>
       <button>Log run</button>
     </form>
@@ -79,10 +77,11 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
     <h2 id="h-chars">Characters</h2>
     <form id="add-char">
       <label>Player <input id="a-player" maxlength="40" required placeholder="Your name"></label>
-      <label>Character <input id="a-name" maxlength="40" required></label>
-      <label>Realm <input id="a-realm" maxlength="40"></label>
-      <label>Class <input id="a-class" maxlength="30"></label>
-      <label>Level <input id="a-level" type="number" min="1" max="100"></label>
+      <label>First name <input id="a-first" required pattern="\p{L}{2,12}" title="2–12 letters, no spaces or symbols"></label>
+      <label>Last name <input id="a-last" required pattern="\p{L}{2,12}" title="2–12 letters, no spaces or symbols"></label>
+      <label>Faction <select id="a-faction" required><option>Alliance</option><option>Horde</option></select></label>
+      <label>Class <select id="a-class" required></select></label>
+      <label>Level <input id="a-level" type="number" min="1" max="60"></label>
       <button>Add character</button>
     </form>
     <div class="scroll"><table id="chars-table"></table></div>
@@ -95,23 +94,36 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
 const SUPABASE_URL = "https://ozfnfumhudjddasazbgi.supabase.co";
 const SUPABASE_KEY = "sb_publishable_mVYwznhtkMDrnXC3QBq-6A_6tCXJKlj";
 
-const DIFFS = ["Normal", "Heroic", "Mythic", "Mythic+"];
+const CLASSES = ["Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior"];
+// WoW Forever 5-player dungeons at launch (Nov 2026), by level. Add new ones here when they release.
+const DUNGEONS = [
+  ["Hall of Thanes", "13–20", 1], ["Ragefire Chasm", "13–19"], ["Ruins of Lordaeron", "15–22", 1], ["Wailing Caverns", "15–24"],
+  ["Deadmines", "17–26"], ["Shadowfang Keep", "20–30"], ["Stormwind Stockades", "24–32"], ["Blackfathom Deeps", "24–32"],
+  ["Excavation Site: Wetlands", "26–33", 1], ["City of Dalaran", "28–35", 1], ["Razorfen Kraul", "29–38"], ["Gnomeregan", "29–38"],
+  ["Scarlet Graveyard", "30–38"], ["Scarlet Library", "33–41"], ["The Drowned City", "35–42", 1], ["Scarlet Armory", "36–44"],
+  ["Razorfen Downs", "37–46"], ["Scarlet Cathedral", "38–46"], ["Krol'dok Stronghold", "40–47", 1], ["Uldaman", "41–51"],
+  ["Zul'Farrak", "44–54"], ["Maraudon", "46–55"], ["Alcaz Prison", "48–55", 1], ["Sunken Temple", "50–60"],
+  ["Blackrock Depths", "52–60"], ["Dire Maul East (Warpwood Quarter)", "54–60"], ["Lower Blackrock Spire", "55–60"],
+  ["Blackmaw Hold", "55–60", 1], ["Dire Maul West (Capital Gardens)", "56–60"], ["Dire Maul North (Gordok Commons)", "56–60"],
+  ["Shaper's Terrace", "58–60", 1], ["Stratholme Main Gate", "58–60"], ["Stratholme Service Gate", "58–60"],
+  ["Scholomance", "58–60"], ["Upper Blackrock Spire", "59–60"],
+];
+const DUNGEON_NAMES = new Set(DUNGEONS.map(d => d[0]));
 const $ = id => document.getElementById(id);
 let chars = [], runs = [];
 
 // For each character: the latest matching run, or null if they still need it.
-function checkStatus(chars, runs, dungeon, diff) {
-  const d = dungeon.trim().toLowerCase();
+function checkStatus(chars, runs, dungeon) {
   return chars.map(c => {
-    const done = runs.filter(r => r.character_id === c.id && r.difficulty === diff && r.dungeon.trim().toLowerCase() === d)
+    const done = runs.filter(r => r.character_id === c.id && r.dungeon === dungeon)
                      .sort((a, b) => b.done_on.localeCompare(a.done_on))[0] || null;
     return { char: c, done };
   });
 }
 console.assert(JSON.stringify(checkStatus([{id:1},{id:2}],
-  [{character_id:1, dungeon:"Ara-Kara ", difficulty:"Heroic", done_on:"2026-01-01"},
-   {character_id:1, dungeon:"ara-kara", difficulty:"Heroic", done_on:"2026-02-01"},
-   {character_id:2, dungeon:"Ara-Kara", difficulty:"Mythic", done_on:"2026-01-01"}], "ARA-KARA", "Heroic")
+  [{character_id:1, dungeon:"Deadmines", done_on:"2026-01-01"},
+   {character_id:1, dungeon:"Deadmines", done_on:"2026-02-01"},
+   {character_id:2, dungeon:"Uldaman", done_on:"2026-01-01"}], "Deadmines")
   .map(s => s.done && s.done.done_on)) === '["2026-02-01",null]', "checkStatus self-check failed");
 
 async function api(path, opts = {}) {
@@ -136,38 +148,38 @@ function table(el, headers, rows) {
 function chip(ok, text) { const s = document.createElement("span"); s.className = "chip " + (ok ? "ok" : "need"); s.textContent = text; return s; }
 function delBtn(label, fn) { const b = document.createElement("button"); b.className = "link"; b.textContent = "Delete";
   b.setAttribute("aria-label", label); b.onclick = () => fn(b); return b; }
-const charLabel = c => `${c.name} (${c.player})`;
+const fullName = c => `${c.first_name} ${c.last_name}`;
+const charLabel = c => `${fullName(c)} (${c.player})`;
 
 function render() {
   const byId = Object.fromEntries(chars.map(c => [c.id, c]));
-  $("dungeons").replaceChildren(...[...new Set(runs.map(r => r.dungeon.trim()))].sort().map(d => new Option(d)));
 
   const sel = $("l-char"), keep = sel.value;
   sel.replaceChildren(...chars.map(c => new Option(charLabel(c), c.id)));
   if (keep) sel.value = keep;
 
-  table($("chars-table"), ["Player", "Character", "Realm", "Class", "Level", ""],
-    chars.map(c => [c.player, c.name, c.realm, c.class, c.level,
-      delBtn(`Delete ${charLabel(c)}`, b => remove("characters", c.id, `${c.name} and all their runs`, b))]));
+  table($("chars-table"), ["Player", "Character", "Faction", "Class", "Level", ""],
+    chars.map(c => [c.player, fullName(c), c.faction, c.class, c.level,
+      delBtn(`Delete ${charLabel(c)}`, b => remove("characters", c.id, `${fullName(c)} and all their runs`, b))]));
 
-  table($("runs-table"), ["Date", "Character", "Dungeon", "Difficulty", ""],
-    runs.slice(0, 25).map(r => [r.done_on, byId[r.character_id] ? charLabel(byId[r.character_id]) : "?", r.dungeon, r.difficulty,
+  table($("runs-table"), ["Date", "Character", "Dungeon", ""],
+    runs.slice(0, 25).map(r => [r.done_on, byId[r.character_id] ? charLabel(byId[r.character_id]) : "?", r.dungeon,
       delBtn(`Delete run ${r.dungeon}`, b => remove("runs", r.id, "this run", b))]));
 
   const dungeon = $("c-dungeon").value, verdict = $("verdict");
   if (!chars.length) { verdict.textContent = "Add a character below to get started."; verdict.className = "empty"; $("check-table").replaceChildren(); return; }
-  if (!dungeon.trim()) { verdict.textContent = "Pick a dungeon to see who has done it."; verdict.className = "empty"; $("check-table").replaceChildren(); return; }
-  const st = checkStatus(chars, runs, dungeon, $("c-diff").value);
+  if (!DUNGEON_NAMES.has(dungeon)) { verdict.textContent = "Pick a dungeon from the list to see who has done it."; verdict.className = "empty"; $("check-table").replaceChildren(); return; }
+  const st = checkStatus(chars, runs, dungeon);
   const needers = [...new Set(st.filter(s => !s.done).map(s => s.char.player))];
   verdict.textContent = needers.length ? `Still needed by: ${needers.join(", ")}. Ask before you solo it.` : "Everyone has done it. Go solo.";
   verdict.className = "verdict " + (needers.length ? "need" : "ok");
   table($("check-table"), ["Player", "Character", "Status"],
-    st.map(s => [s.char.player, s.char.name, s.done ? chip(true, `Done ${s.done.done_on}`) : chip(false, "Needs it")]));
+    st.map(s => [s.char.player, fullName(s.char), s.done ? chip(true, `Done ${s.done.done_on}`) : chip(false, "Needs it")]));
 }
 
 async function load() {
   try {
-    [chars, runs] = await Promise.all([api("characters?select=*&order=player,name"), api("runs?select=*&order=done_on.desc,id.desc")]);
+    [chars, runs] = await Promise.all([api("characters?select=*&order=player,first_name"), api("runs?select=*&order=done_on.desc,id.desc")]);
     say(""); render();
   } catch (e) { say(`Couldn't load the board: ${e.message}. Reload to try again.`, true); }
 }
@@ -185,15 +197,20 @@ async function submit(e, table, row, form) {
 }
 
 const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
-[$("c-diff"), $("l-diff")].forEach(s => s.replaceChildren(...DIFFS.map(d => new Option(d))));
+$("a-class").replaceChildren(...CLASSES.map(c => new Option(c)));
+$("dungeons").replaceChildren(...DUNGEONS.map(([name, lvl, isNew]) => new Option(`Level ${lvl}${isNew ? " · New" : ""}`, name)));
 $("l-date").value = today();
-$("c-dungeon").oninput = $("c-diff").onchange = render;
+$("c-dungeon").oninput = render;
+// Only names from the list are accepted, so runs always match the check.
+$("l-dungeon").oninput = e => e.target.setCustomValidity(DUNGEON_NAMES.has(e.target.value) ? "" : "Pick a dungeon from the list.");
+$("l-dungeon").oninput({ target: $("l-dungeon") });
 
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); // in-game capitalization
 $("add-char").onsubmit = e => submit(e, "characters", {
-  player: $("a-player").value.trim(), name: $("a-name").value.trim(), realm: $("a-realm").value.trim() || null,
-  class: $("a-class").value.trim() || null, level: $("a-level").value ? +$("a-level").value : null }, e.target);
+  player: $("a-player").value.trim(), first_name: cap($("a-first").value.trim()), last_name: cap($("a-last").value.trim()),
+  faction: $("a-faction").value, class: $("a-class").value, level: $("a-level").value ? +$("a-level").value : null }, e.target);
 $("log").onsubmit = e => submit(e, "runs", {
-  character_id: +$("l-char").value, dungeon: $("l-dungeon").value.trim(), difficulty: $("l-diff").value, done_on: $("l-date").value }, e.target);
+  character_id: +$("l-char").value, dungeon: $("l-dungeon").value, done_on: $("l-date").value }, e.target);
 
 if (!SUPABASE_URL || !SUPABASE_KEY) say("Setup needed: add your Supabase URL and key at the bottom of index.html (see README).", true);
 else load();
