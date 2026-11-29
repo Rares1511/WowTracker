@@ -1,0 +1,25 @@
+# Push a tag like v1.1 to release the addon on CurseForge.
+# Needs repo secret CF_API_KEY and repo variable CF_PROJECT_ID (Settings → Secrets and variables → Actions).
+name: Release to CurseForge
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build zip
+        run: |
+          sed -i "s/^## Version:.*/## Version: ${GITHUB_REF_NAME}/" addon/LockoutBoard/LockoutBoard.toc
+          cd addon && zip -r "../LockoutBoard-${GITHUB_REF_NAME}.zip" LockoutBoard
+      - name: Upload
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+        # shortcut: 17053 is CurseForge's id for WoW Forever 1.60.1; add the new id when the game patches.
+        run: |
+          curl -sSf -H "X-Api-Token: ${CF_API_KEY}" \
+            --form-string "metadata={\"changelog\":\"Release ${GITHUB_REF_NAME}\",\"displayName\":\"${GITHUB_REF_NAME}\",\"releaseType\":\"release\",\"gameVersions\":[17053]}" \
+            -F "file=@LockoutBoard-${GITHUB_REF_NAME}.zip" \
+            "https://wow.curseforge.com/api/projects/${CF_PROJECT_ID}/upload-file"

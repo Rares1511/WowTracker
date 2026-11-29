@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+
+  <!-- background and frame -->
+  <rect x="8" y="8" width="384" height="384" rx="56" fill="#2a2045"/>
+  <rect x="8" y="8" width="384" height="384" rx="56" fill="none" stroke="#e0b440" stroke-width="14"/>
+  <rect x="26" y="26" width="348" height="348" rx="42" fill="none" stroke="#b8862b" stroke-opacity="0.5" stroke-width="3"/>
+
+  <!-- dungeon gate: stone arch -->
+  <path d="M88 330 V190 A112 112 0 0 1 312 190 V330 Z" fill="#807a90" stroke="#2a2438" stroke-width="6"/>
+  <!-- arch stones -->
+  <g stroke="#2a2438" stroke-width="4" fill="none">
+    <path d="M200 78 V112"/>
+    <path d="M131 103 L152 130"/>
+    <path d="M269 103 L248 130"/>
+    <path d="M96 155 L126 168"/>
+    <path d="M304 155 L274 168"/>
+    <path d="M88 232 H122"/>
+    <path d="M312 232 H278"/>
+    <path d="M88 284 H122"/>
+    <path d="M312 284 H278"/>
+  </g>
+  <!-- dark doorway -->
+  <path d="M122 330 V196 A78 78 0 0 1 278 196 V330 Z" fill="#0b0814"/>
+  <!-- portcullis -->
+  <g stroke="#6b6378" stroke-width="7" stroke-linecap="round">
+    <path d="M148 140 V330"/><path d="M174 122 V330"/><path d="M200 118 V330"/>
+    <path d="M226 122 V330"/><path d="M252 140 V330"/>
+    <path d="M124 200 H276"/><path d="M122 260 H278"/>
+  </g>
+  <!-- ground -->
+  <rect x="70" y="326" width="260" height="14" rx="4" fill="#4a4458" stroke="#2a2438" stroke-width="4"/>
+
+  <!-- done badge -->
+  <circle cx="290" cy="290" r="66" fill="#120d1f"/>
+  <circle cx="290" cy="290" r="56" fill="#2fb83d" stroke="#e0b440" stroke-width="8"/>
+  <path d="M260 292 L282 314 L322 266" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

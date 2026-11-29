@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Lockout Board
+## Notes: Check who in your guild or group still needs a dungeon before you solo it.
+## Version: dev
+## SavedVariables: LockoutBoardDB
+LockoutBoard.lua
