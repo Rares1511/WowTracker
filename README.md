@@ -6,7 +6,7 @@ GitHub Pages only serves static files and can't save anything, so the shared dat
 
 ## Setup (about 10 minutes)
 
-1. **Database:** create a free project at https://supabase.com. Open **SQL Editor**, paste `setup.sql` and click **Run**.
+1. **Database:** create a free project at https://supabase.com. Open **SQL Editor**, run the files in order: `tables_00.sql`, `values_00.sql`, then any later `tables_xx` / `values_xx` files by number.
 2. **Connect the page:** in Supabase open **Project Settings → API**. Copy the **Project URL** and the **anon / publishable** key into the two lines near the bottom of `index.html`:
    ```js
    const SUPABASE_URL = "https://xxxx.supabase.co";
@@ -19,5 +19,5 @@ GitHub Pages only serves static files and can't save anything, so the shared dat
 ## Notes
 
 - Anyone with the link can add or delete entries. That's fine for a friend group, but keep the link inside the group.
-- Dungeons, classes and factions come from WoW Forever (launch, Nov 2026). When new dungeons release, add them to the `DUNGEONS` list in `index.html`.
+- Dungeons, classes, factions and races live in Supabase tables. For a change (e.g. a new dungeon), add the next numbered file: `values_01.sql` for new rows (`insert into dungeons values (...);`), `tables_01.sql` for structure changes. Run it once in SQL Editor. The page shows it on the next reload.
 - Free Supabase projects pause after a week with no visits. Open the dashboard and restore the project if the page stops loading.

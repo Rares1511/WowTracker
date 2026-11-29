@@ -79,7 +79,8 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
       <label>Player <input id="a-player" maxlength="40" required placeholder="Your name"></label>
       <label>First name <input id="a-first" required pattern="\p{L}{2,12}" title="2–12 letters, no spaces or symbols"></label>
       <label>Last name <input id="a-last" required pattern="\p{L}{2,12}" title="2–12 letters, no spaces or symbols"></label>
-      <label>Faction <select id="a-faction" required><option>Alliance</option><option>Horde</option></select></label>
+      <label>Faction <select id="a-faction" required></select></label>
+      <label>Race <select id="a-race" required></select></label>
       <label>Class <select id="a-class" required></select></label>
       <label>Level <input id="a-level" type="number" min="1" max="60"></label>
       <button>Add character</button>
@@ -94,23 +95,9 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
 const SUPABASE_URL = "https://ozfnfumhudjddasazbgi.supabase.co";
 const SUPABASE_KEY = "sb_publishable_mVYwznhtkMDrnXC3QBq-6A_6tCXJKlj";
 
-const CLASSES = ["Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior"];
-// WoW Forever 5-player dungeons at launch (Nov 2026), by level. Add new ones here when they release.
-const DUNGEONS = [
-  ["Hall of Thanes", "13–20", 1], ["Ragefire Chasm", "13–19"], ["Ruins of Lordaeron", "15–22", 1], ["Wailing Caverns", "15–24"],
-  ["Deadmines", "17–26"], ["Shadowfang Keep", "20–30"], ["Stormwind Stockades", "24–32"], ["Blackfathom Deeps", "24–32"],
-  ["Excavation Site: Wetlands", "26–33", 1], ["City of Dalaran", "28–35", 1], ["Razorfen Kraul", "29–38"], ["Gnomeregan", "29–38"],
-  ["Scarlet Graveyard", "30–38"], ["Scarlet Library", "33–41"], ["The Drowned City", "35–42", 1], ["Scarlet Armory", "36–44"],
-  ["Razorfen Downs", "37–46"], ["Scarlet Cathedral", "38–46"], ["Krol'dok Stronghold", "40–47", 1], ["Uldaman", "41–51"],
-  ["Zul'Farrak", "44–54"], ["Maraudon", "46–55"], ["Alcaz Prison", "48–55", 1], ["Sunken Temple", "50–60"],
-  ["Blackrock Depths", "52–60"], ["Dire Maul East (Warpwood Quarter)", "54–60"], ["Lower Blackrock Spire", "55–60"],
-  ["Blackmaw Hold", "55–60", 1], ["Dire Maul West (Capital Gardens)", "56–60"], ["Dire Maul North (Gordok Commons)", "56–60"],
-  ["Shaper's Terrace", "58–60", 1], ["Stratholme Main Gate", "58–60"], ["Stratholme Service Gate", "58–60"],
-  ["Scholomance", "58–60"], ["Upper Blackrock Spire", "59–60"],
-];
-const DUNGEON_NAMES = new Set(DUNGEONS.map(d => d[0]));
+// Dungeons, classes, factions and races come from the database (see tables_00.sql / values_00.sql), so new ones need no code change.
 const $ = id => document.getElementById(id);
-let chars = [], runs = [];
+let chars = [], runs = [], races = [], DUNGEON_NAMES = new Set();
 
 // For each character: the latest matching run, or null if they still need it.
 function checkStatus(chars, runs, dungeon) {
@@ -158,8 +145,8 @@ function render() {
   sel.replaceChildren(...chars.map(c => new Option(charLabel(c), c.id)));
   if (keep) sel.value = keep;
 
-  table($("chars-table"), ["Player", "Character", "Faction", "Class", "Level", ""],
-    chars.map(c => [c.player, fullName(c), c.faction, c.class, c.level,
+  table($("chars-table"), ["Player", "Character", "Faction", "Race", "Class", "Level", ""],
+    chars.map(c => [c.player, fullName(c), c.faction, c.race, c.class, c.level,
       delBtn(`Delete ${charLabel(c)}`, b => remove("characters", c.id, `${fullName(c)} and all their runs`, b))]));
 
   table($("runs-table"), ["Date", "Character", "Dungeon", ""],
@@ -177,9 +164,24 @@ function render() {
     st.map(s => [s.char.player, fullName(s.char), s.done ? chip(true, `Done ${s.done.done_on}`) : chip(false, "Needs it")]));
 }
 
+// Refill a <select> without losing what the user already picked.
+function fill(sel, options) { const keep = sel.value; sel.replaceChildren(...options); if (keep) sel.value = keep; }
+// Races with no faction (e.g. Skyborne) are playable on both sides.
+const fillRaces = () => fill($("a-race"), races.filter(r => !r.faction || r.faction === $("a-faction").value).map(r => new Option(r.name)));
+
 async function load() {
   try {
-    [chars, runs] = await Promise.all([api("characters?select=*&order=player,first_name"), api("runs?select=*&order=done_on.desc,id.desc")]);
+    let dungeons, classes, factions;
+    [chars, runs, dungeons, classes, factions, races] = await Promise.all([
+      api("characters?select=*&order=player,first_name"), api("runs?select=*&order=done_on.desc,id.desc"),
+      api("dungeons?select=*&order=min_level,max_level,name"), api("classes?select=name&order=name"),
+      api("factions?select=name&order=name"), api("races?select=*&order=name")]);
+    DUNGEON_NAMES = new Set(dungeons.map(d => d.name));
+    $("dungeons").replaceChildren(...dungeons.map(d => new Option(`Level ${d.min_level}–${d.max_level}${d.is_new ? " · New" : ""}`, d.name)));
+    fill($("a-class"), classes.map(c => new Option(c.name)));
+    fill($("a-faction"), factions.map(f => new Option(f.name)));
+    fillRaces();
+    $("l-dungeon").oninput({ target: $("l-dungeon") });
     say(""); render();
   } catch (e) { say(`Couldn't load the board: ${e.message}. Reload to try again.`, true); }
 }
@@ -197,8 +199,7 @@ async function submit(e, table, row, form) {
 }
 
 const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
-$("a-class").replaceChildren(...CLASSES.map(c => new Option(c)));
-$("dungeons").replaceChildren(...DUNGEONS.map(([name, lvl, isNew]) => new Option(`Level ${lvl}${isNew ? " · New" : ""}`, name)));
+$("a-faction").onchange = fillRaces;
 $("l-date").value = today();
 $("c-dungeon").oninput = render;
 // Only names from the list are accepted, so runs always match the check.
@@ -208,7 +209,7 @@ $("l-dungeon").oninput({ target: $("l-dungeon") });
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); // in-game capitalization
 $("add-char").onsubmit = e => submit(e, "characters", {
   player: $("a-player").value.trim(), first_name: cap($("a-first").value.trim()), last_name: cap($("a-last").value.trim()),
-  faction: $("a-faction").value, class: $("a-class").value, level: $("a-level").value ? +$("a-level").value : null }, e.target);
+  faction: $("a-faction").value, race: $("a-race").value, class: $("a-class").value, level: $("a-level").value ? +$("a-level").value : null }, e.target);
 $("log").onsubmit = e => submit(e, "runs", {
   character_id: +$("l-char").value, dungeon: $("l-dungeon").value, done_on: $("l-date").value }, e.target);
 
