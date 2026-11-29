@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon Lockout Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one column of three panels — check first, then log a run, then the roster. */
+:root {
+  --bg: #f3f2ee; --panel: #ffffff; --fg: #1d1c19; --muted: #6b675d; --line: #dedad0;
+  --accent: #9a6b12; --accent-fg: #ffffff; --ok: #2f7a3d; --ok-bg: #e2f1e4; --need: #a3412b; --need-bg: #f8e3dd;
+  --display: "Space Grotesk", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15140f; --panel: #1f1d17; --fg: #ece8dc; --muted: #a29d8e; --line: #34312a;
+  --accent: #e0aa45; --accent-fg: #1a1406; --ok: #8fd19b; --ok-bg: #1d3322; --need: #f0a08c; --need-bg: #3d211a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15140f; --panel: #1f1d17; --fg: #ece8dc; --muted: #a29d8e; --line: #34312a;
+  --accent: #e0aa45; --accent-fg: #1a1406; --ok: #8fd19b; --ok-bg: #1d3322; --need: #f0a08c; --need-bg: #3d211a; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 48px }
+main { max-width: 860px; margin: 0 auto; display: grid; gap: 20px }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0 }
+h1 { font-size: 1.9rem } h2 { font-size: 1.2rem }
+header p { margin: 4px 0 0; color: var(--muted) }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0 }
+form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end }
+label { display: grid; gap: 4px; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); flex: 1 1 140px; min-width: 0 }
+input, select, button { font: inherit; font-size: .95rem; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100% }
+button { width: auto; background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; cursor: pointer }
+button.link { background: none; border: none; color: var(--muted); padding: 4px 6px; font-weight: 500; text-decoration: underline }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.verdict { font-family: var(--display); font-size: 1.1rem; font-weight: 700 }
+.verdict.ok { color: var(--ok) } .verdict.need { color: var(--need) }
+.scroll { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap }
+th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600 }
+.chip { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .8rem; font-weight: 600 }
+.chip.ok { background: var(--ok-bg); color: var(--ok) } .chip.need { background: var(--need-bg); color: var(--need) }
+.empty, .msg { color: var(--muted); margin: 0 }
+.msg.err { color: var(--need) }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Dungeon Lockout Board</h1>
+    <p>Check who still needs a dungeon before you run it solo.</p>
+    <p id="status" class="msg" role="status"></p>
+  </header>
+
+  <section aria-labelledby="h-check">
+    <h2 id="h-check">Can I solo it?</h2>
+    <form id="check" onsubmit="return false">
+      <label>Dungeon <input id="c-dungeon" list="dungeons" placeholder="Type a dungeon"></label>
+      <label>Difficulty <select id="c-diff"></select></label>
+    </form>
+    <p id="verdict" class="verdict"></p>
+    <div class="scroll"><table id="check-table"></table></div>
+  </section>
+
+  <section aria-labelledby="h-log">
+    <h2 id="h-log">Log a run</h2>
+    <form id="log">
+      <label>Character <select id="l-char" required></select></label>
+      <label>Dungeon <input id="l-dungeon" list="dungeons" maxlength="60" required></label>
+      <label>Difficulty <select id="l-diff"></select></label>
+      <label>Date <input id="l-date" type="date" required></label>
+      <button>Log run</button>
+    </form>
+    <div class="scroll"><table id="runs-table"></table></div>
+  </section>
+
+  <section aria-labelledby="h-chars">
+    <h2 id="h-chars">Characters</h2>
+    <form id="add-char">
+      <label>Player <input id="a-player" maxlength="40" required placeholder="Your name"></label>
+      <label>Character <input id="a-name" maxlength="40" required></label>
+      <label>Realm <input id="a-realm" maxlength="40"></label>
+      <label>Class <input id="a-class" maxlength="30"></label>
+      <label>Level <input id="a-level" type="number" min="1" max="100"></label>
+      <button>Add character</button>
+    </form>
+    <div class="scroll"><table id="chars-table"></table></div>
+  </section>
+</main>
+<datalist id="dungeons"></datalist>
+
+<script>
+// Fill these in from Supabase: Project Settings -> API. The anon/publishable key is meant to be public.
+const SUPABASE_URL = "https://supabase.com/dashboard/project/ozfnfumhudjddasazbgi";
+const SUPABASE_KEY = "sb_publishable_mVYwznhtkMDrnXC3QBq-6A_6tCXJKlj";
+
+const DIFFS = ["Normal", "Heroic", "Mythic", "Mythic+"];
+const $ = id => document.getElementById(id);
+let chars = [], runs = [];
+
+// For each character: the latest matching run, or null if they still need it.
+function checkStatus(chars, runs, dungeon, diff) {
+  const d = dungeon.trim().toLowerCase();
+  return chars.map(c => {
+    const done = runs.filter(r => r.character_id === c.id && r.difficulty === diff && r.dungeon.trim().toLowerCase() === d)
+                     .sort((a, b) => b.done_on.localeCompare(a.done_on))[0] || null;
+    return { char: c, done };
+  });
+}
+console.assert(JSON.stringify(checkStatus([{id:1},{id:2}],
+  [{character_id:1, dungeon:"Ara-Kara ", difficulty:"Heroic", done_on:"2026-01-01"},
+   {character_id:1, dungeon:"ara-kara", difficulty:"Heroic", done_on:"2026-02-01"},
+   {character_id:2, dungeon:"Ara-Kara", difficulty:"Mythic", done_on:"2026-01-01"}], "ARA-KARA", "Heroic")
+  .map(s => s.done && s.done.done_on)) === '["2026-02-01",null]', "checkStatus self-check failed");
+
+async function api(path, opts = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts,
+    headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json", Prefer: "return=representation" } });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Request failed (${res.status})`);
+  return res.status === 204 ? null : res.json();
+}
+
+function say(text, err) { $("status").textContent = text; $("status").className = "msg" + (err ? " err" : ""); }
+
+// Build table rows with textContent only, so names typed by others can't inject HTML.
+function table(el, headers, rows) {
+  el.replaceChildren();
+  if (!rows.length) return;
+  const head = el.createTHead().insertRow();
+  headers.forEach(h => { const th = document.createElement("th"); th.textContent = h; head.append(th); });
+  const body = el.createTBody();
+  rows.forEach(cells => { const tr = body.insertRow();
+    cells.forEach(v => { const td = tr.insertCell(); v instanceof Node ? td.append(v) : td.textContent = v ?? ""; }); });
+}
+function chip(ok, text) { const s = document.createElement("span"); s.className = "chip " + (ok ? "ok" : "need"); s.textContent = text; return s; }
+function delBtn(label, fn) { const b = document.createElement("button"); b.className = "link"; b.textContent = "Delete";
+  b.setAttribute("aria-label", label); b.onclick = () => fn(b); return b; }
+const charLabel = c => `${c.name} (${c.player})`;
+
+function render() {
+  const byId = Object.fromEntries(chars.map(c => [c.id, c]));
+  $("dungeons").replaceChildren(...[...new Set(runs.map(r => r.dungeon.trim()))].sort().map(d => new Option(d)));
+
+  const sel = $("l-char"), keep = sel.value;
+  sel.replaceChildren(...chars.map(c => new Option(charLabel(c), c.id)));
+  if (keep) sel.value = keep;
+
+  table($("chars-table"), ["Player", "Character", "Realm", "Class", "Level", ""],
+    chars.map(c => [c.player, c.name, c.realm, c.class, c.level,
+      delBtn(`Delete ${charLabel(c)}`, b => remove("characters", c.id, `${c.name} and all their runs`, b))]));
+
+  table($("runs-table"), ["Date", "Character", "Dungeon", "Difficulty", ""],
+    runs.slice(0, 25).map(r => [r.done_on, byId[r.character_id] ? charLabel(byId[r.character_id]) : "?", r.dungeon, r.difficulty,
+      delBtn(`Delete run ${r.dungeon}`, b => remove("runs", r.id, "this run", b))]));
+
+  const dungeon = $("c-dungeon").value, verdict = $("verdict");
+  if (!chars.length) { verdict.textContent = "Add a character below to get started."; verdict.className = "empty"; $("check-table").replaceChildren(); return; }
+  if (!dungeon.trim()) { verdict.textContent = "Pick a dungeon to see who has done it."; verdict.className = "empty"; $("check-table").replaceChildren(); return; }
+  const st = checkStatus(chars, runs, dungeon, $("c-diff").value);
+  const needers = [...new Set(st.filter(s => !s.done).map(s => s.char.player))];
+  verdict.textContent = needers.length ? `Still needed by: ${needers.join(", ")}. Ask before you solo it.` : "Everyone has done it. Go solo.";
+  verdict.className = "verdict " + (needers.length ? "need" : "ok");
+  table($("check-table"), ["Player", "Character", "Status"],
+    st.map(s => [s.char.player, s.char.name, s.done ? chip(true, `Done ${s.done.done_on}`) : chip(false, "Needs it")]));
+}
+
+async function load() {
+  try {
+    [chars, runs] = await Promise.all([api("characters?select=*&order=player,name"), api("runs?select=*&order=done_on.desc,id.desc")]);
+    say(""); render();
+  } catch (e) { say(`Couldn't load the board: ${e.message}. Reload to try again.`, true); }
+}
+
+async function remove(table, id, what, btn) {
+  if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Confirm delete"; return; } // two-click confirm; confirm() is unavailable in some viewers
+  try { await api(`${table}?id=eq.${id}`, { method: "DELETE" }); say(`Deleted ${what}.`); await load(); }
+  catch (e) { say(`Couldn't delete: ${e.message}`, true); }
+}
+
+async function submit(e, table, row, form) {
+  e.preventDefault();
+  try { await api(table, { method: "POST", body: JSON.stringify(row) }); form.reset(); $("l-date").value = today(); say("Saved."); await load(); }
+  catch (err) { say(`Couldn't save: ${err.message}`, true); }
+}
+
+const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+[$("c-diff"), $("l-diff")].forEach(s => s.replaceChildren(...DIFFS.map(d => new Option(d))));
+$("l-date").value = today();
+$("c-dungeon").oninput = $("c-diff").onchange = render;
+
+$("add-char").onsubmit = e => submit(e, "characters", {
+  player: $("a-player").value.trim(), name: $("a-name").value.trim(), realm: $("a-realm").value.trim() || null,
+  class: $("a-class").value.trim() || null, level: $("a-level").value ? +$("a-level").value : null }, e.target);
+$("log").onsubmit = e => submit(e, "runs", {
+  character_id: +$("l-char").value, dungeon: $("l-dungeon").value.trim(), difficulty: $("l-diff").value, done_on: $("l-date").value }, e.target);
+
+if (!SUPABASE_URL || !SUPABASE_KEY) say("Setup needed: add your Supabase URL and key at the bottom of index.html (see README).", true);
+else load();
+</script>
+</body>
+</html>
