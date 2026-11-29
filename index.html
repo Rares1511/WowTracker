@@ -137,6 +137,23 @@ function delBtn(label, fn) { const b = document.createElement("button"); b.class
   b.setAttribute("aria-label", label); b.onclick = () => fn(b); return b; }
 const fullName = c => `${c.first_name} ${c.last_name}`;
 const charLabel = c => `${fullName(c)} (${c.player})`;
+const MAX_LEVEL = 60;
+function levelCell(c) {
+  const span = document.createElement("span");
+  span.textContent = c.level ?? "–";
+  if ((c.level ?? 0) < MAX_LEVEL) {
+    const b = document.createElement("button"); b.className = "link"; b.textContent = "Level up";
+    b.setAttribute("aria-label", `Level up ${fullName(c)}`); b.onclick = () => levelUp(c, b);
+    span.append(" ", b);
+  }
+  return span;
+}
+async function levelUp(c, btn) {
+  btn.disabled = true;
+  const level = (c.level ?? 0) + 1;
+  try { await api(`characters?id=eq.${c.id}`, { method: "PATCH", body: JSON.stringify({ level }) }); say(`${fullName(c)} is now level ${level}.`); await load(); }
+  catch (e) { btn.disabled = false; say(`Couldn't level up: ${e.message}`, true); }
+}
 
 function render() {
   const byId = Object.fromEntries(chars.map(c => [c.id, c]));
@@ -146,7 +163,7 @@ function render() {
   if (keep) sel.value = keep;
 
   table($("chars-table"), ["Player", "Character", "Faction", "Race", "Class", "Level", ""],
-    chars.map(c => [c.player, fullName(c), c.faction, c.race, c.class, c.level,
+    chars.map(c => [c.player, fullName(c), c.faction, c.race, c.class, levelCell(c),
       delBtn(`Delete ${charLabel(c)}`, b => remove("characters", c.id, `${fullName(c)} and all their runs`, b))]));
 
   table($("runs-table"), ["Date", "Character", "Dungeon", ""],
