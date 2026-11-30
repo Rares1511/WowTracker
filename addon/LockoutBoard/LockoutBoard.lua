@@ -1,9 +1,9 @@
--- Lockout Board: the in-game version of index.html.
+-- Lockout Board: check who in your guild or group still needs a dungeon before you solo it.
 -- Each player's addon owns that account's characters and shares them over GUILD and PARTY/RAID addon messages.
 -- Everyone keeps a copy of what they've received, so the board also shows people who are offline.
 local PREFIX = "LockoutBoard"
 
--- Same list as values_00.sql: name, min level, max level, new in Forever. Add new dungeons here and in SQL.
+-- name, min level, max level, new in Forever. Add new dungeons here.
 local DUNGEONS = {
   {"Hall of Thanes",13,20,true},{"Ragefire Chasm",13,19},{"Ruins of Lordaeron",15,22,true},{"Wailing Caverns",15,24},
   {"Deadmines",17,26},{"Shadowfang Keep",20,30},{"Stormwind Stockades",24,32},{"Blackfathom Deeps",24,32},
@@ -109,7 +109,7 @@ local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 title:SetPoint("TOP", 0, -5); title:SetText("Lockout Board")
 
 local listScroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-listScroll:SetPoint("TOPLEFT", 12, -32); listScroll:SetPoint("BOTTOMLEFT", 12, 12); listScroll:SetWidth(220)
+listScroll:SetPoint("TOPLEFT", 12, -32); listScroll:SetPoint("BOTTOMLEFT", 12, 40); listScroll:SetWidth(220)
 local list = CreateFrame("Frame", nil, listScroll)
 list:SetSize(220, #DUNGEONS * 18); listScroll:SetScrollChild(list)
 
@@ -126,15 +126,26 @@ body:SetPoint("TOPLEFT"); body:SetWidth(280); body:SetJustifyH("LEFT")
 local markBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 markBtn:SetSize(170, 22); markBtn:SetPoint("BOTTOMRIGHT", -12, 12)
 
+-- Like the Dungeon Finder: only dungeons in your level range, unless "Show all ranges" is on.
+local showAll = false
+local rangeBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+rangeBtn:SetSize(150, 22); rangeBtn:SetPoint("BOTTOMLEFT", 12, 12)
+
 local buttons = {}
 local function render()
   if not frame:IsShown() then return end
-  local myRuns = DB.chars[me()].runs
+  local myRuns, lvl, shown = DB.chars[me()].runs, DB.chars[me()].level, 0
+  rangeBtn:SetText(showAll and "Show my range" or "Show all ranges")
   for i, b in ipairs(buttons) do
     local d, t = DUNGEONS[i], myRuns[DUNGEONS[i][1]]
+    local visible = showAll or (lvl >= d[2] and lvl <= d[3])
+    b:SetShown(visible)
+    if visible then b:SetPoint("TOPLEFT", 0, -shown * 18); shown = shown + 1 end
     b:SetText(("%s%d-%d  %s%s"):format((t and t > 0) and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " or "", d[2], d[3], d[1], d[4] and " |cffffd100New|r" or ""))
     if d[1] == selected then b:LockHighlight() else b:UnlockHighlight() end
   end
+  list:SetHeight(math.max(shown * 18, 1))
+  listScroll:UpdateScrollChildRect()
   local names = {}
   for n in pairs(DB.chars) do names[#names + 1] = n end
   table.sort(names, function(a, b)
@@ -162,7 +173,7 @@ end
 
 for i, d in ipairs(DUNGEONS) do
   local b = CreateFrame("Button", nil, list)
-  b:SetSize(220, 18); b:SetPoint("TOPLEFT", 0, -(i - 1) * 18)
+  b:SetSize(220, 18) -- positioned in render()
   b:SetNormalFontObject("GameFontHighlightSmall")
   b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
   b:SetText(d[1]) -- real label is set in render()
@@ -180,6 +191,8 @@ local function setRun(dungeon, done)
   sendChar(me())
   render()
 end
+
+rangeBtn:SetScript("OnClick", function() showAll = not showAll; render() end)
 
 markBtn:SetScript("OnClick", function()
   local old = DB.chars[me()].runs[selected]
