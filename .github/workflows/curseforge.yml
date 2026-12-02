@@ -18,8 +18,13 @@ jobs:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
         # shortcut: 17053 is CurseForge's id for WoW Forever 1.60.1; add the new id when the game patches.
+        # The changelog is this tag's "## vX.Y" section of CHANGELOG.md; the release fails if there is none.
         run: |
+          notes=$(awk -v v="## ${GITHUB_REF_NAME}" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md)
+          [ -n "$(echo "$notes" | tr -d '[:space:]')" ] || { echo "CHANGELOG.md has no '## ${GITHUB_REF_NAME}' section"; exit 1; }
+          meta=$(jq -n --arg c "$notes" --arg v "${GITHUB_REF_NAME}" \
+            '{changelog: $c, changelogType: "markdown", displayName: $v, releaseType: "release", gameVersions: [17053]}')
           curl -sSf -H "X-Api-Token: ${CF_API_KEY}" \
-            --form-string "metadata={\"changelog\":\"Release ${GITHUB_REF_NAME}\",\"displayName\":\"${GITHUB_REF_NAME}\",\"releaseType\":\"release\",\"gameVersions\":[17053]}" \
+            --form-string "metadata=${meta}" \
             -F "file=@LockoutBoard-${GITHUB_REF_NAME}.zip" \
             "https://wow.curseforge.com/api/projects/${CF_PROJECT_ID}/upload-file"

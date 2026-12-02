@@ -3,7 +3,7 @@
 -- Everyone keeps a copy of what they've received, so the board also shows people who are offline.
 local PREFIX = "LockoutBoard"
 
--- name, min level, max level, new in Forever. Add new dungeons here.
+-- name, min level, max level, new in Forever. Add new dungeons here, and their bosses to BOSSES.
 local DUNGEONS = {
   {"Hall of Thanes",13,20,true},{"Ragefire Chasm",13,19},{"Ruins of Lordaeron",15,22,true},{"Wailing Caverns",15,24},
   {"Deadmines",17,26},{"Shadowfang Keep",20,30},{"Stormwind Stockades",24,32},{"Blackfathom Deeps",24,32},
@@ -16,11 +16,54 @@ local DUNGEONS = {
   {"Shaper's Terrace",58,60,true},{"Stratholme Main Gate",58,60},{"Stratholme Service Gate",58,60},
   {"Scholomance",58,60},{"Upper Blackrock Spire",59,60},
 }
+
+-- Bosses a full clear kills, in dungeon order. Names are what ENCOUNTER_END reports (the client's DungeonEncounter table);
+-- rare, summoned and faction-only bosses are left out so a normal clear reaches Done. A dungeon without a list counts every kill.
+local BOSSES = {
+  ["Hall of Thanes"] = {"Faldrim Anvilmar", "Magmatus", "Plunder", "Durgen Dirgehammer"},
+  ["Ragefire Chasm"] = {"Oggleflint", "Taragaman the Hungerer", "Jergosh the Invoker", "Bazzalan"},
+  ["Ruins of Lordaeron"] = {"The Baron", "Witherfang", "The Abandoned", "Bjork", "Rath'mael", "Viktor the Vile"},
+  ["Wailing Caverns"] = {"Lord Cobrahn", "Lady Anacondra", "Kresh", "Lord Pythas", "Skum", "Lord Serpentis", "Verdan the Everliving", "Mutanus the Devourer"},
+  ["Deadmines"] = {"Rhahk'Zor", "Sneed", "Gilnid", "Mr. Smite", "Captain Greenskin", "Edwin VanCleef", "Cookie"},
+  ["Shadowfang Keep"] = {"Rethilgore", "Razorclaw the Butcher", "Baron Silverlaine", "Commander Springvale", "Odo the Blindwatcher", "Fenrus the Devourer", "Wolf Master Nandos", "Archmage Arugal"},
+  ["Stormwind Stockades"] = {"Targorr the Dread", "Dextren Ward", "Kam Deepfury", "Hamhock", "Bazil Thredd"},
+  ["Blackfathom Deeps"] = {"Ghamoo-ra", "Lady Sarevess", "Gelihast", "Lorgus Jett", "Old Serra'kis", "Twilight Lord Kelris", "Aku'mai"},
+  ["Excavation Site: Wetlands"] = {"Saltspine", "Shadetooth", "Highland Horror", "Relic Guardian"},
+  ["City of Dalaran"] = {"Arcane Anomaly", "Fel Ancient", "Mana Devourer", "Unstable Sentinel", "Mana Wraith", "Atrexis the Grave Knight", "Shade of the Archmage"},
+  ["Razorfen Kraul"] = {"Roogug", "Aggem Thorncurse", "Death Speaker Jargba", "Overlord Ramtusk", "Agathelos the Raging", "Charlga Razorflank"},
+  ["Gnomeregan"] = {"Grubbis", "Viscous Fallout", "Electrocutioner 6000", "Crowd Pummeler 9-60", "Mekgineer Thermaplugg"},
+  ["Scarlet Graveyard"] = {"Interrogator Vishas", "Bloodmage Thalnos"},
+  ["Scarlet Library"] = {"Houndmaster Loksey", "Arcanist Doan"},
+  ["The Drowned City"] = {"Zul'Alai", "Var'Taka", "Captain Dreadrise", "Primeval Elemental", "Min'loth the Serpent"},
+  ["Scarlet Armory"] = {"Herod"},
+  ["Razorfen Downs"] = {"Tuten'kash", "Mordresh Fire Eye", "Glutton", "Plaguemaw the Rotting", "Amnennar the Coldbringer"},
+  ["Scarlet Cathedral"] = {"High Inquisitor Fairbanks", "High Inquisitor Whitemane"},
+  ["Krol'dok Stronghold"] = {"Slavecrusher Grox", "Twilight Commander Zarmok", "War Handler Ashka", "Nar'gurk", "Overlord Mugg"},
+  ["Uldaman"] = {"Revelosh", "Ironaya", "Obsidian Sentinel", "Ancient Stone Keeper", "Galgann Firehammer", "Grimlok", "Archaedas"},
+  ["Zul'Farrak"] = {"Antu'sul", "Theka the Martyr", "Witch Doctor Zum'rah", "Nekrum Gutchewer", "Shadowpriest Sezz'ziz", "Hydromancer Velratha", "Gahz'rilla", "Chief Ukorz Sandscalp"},
+  ["Maraudon"] = {"Noxxion", "Razorlash", "Lord Vyletongue", "Celebras the Cursed", "Landslide", "Tinkerer Gizlock", "Rotgrip", "Princess Theradras"},
+  ["Alcaz Prison"] = {"Overseer Wrex", "Tidemistress Ca'zass", "Katerina the Cleaner", "The Questioner", "Blazeroar"},
+  ["Sunken Temple"] = {"Atal'alarion", "Atal'ai Defenders", "Jammal'an the Prophet", "Dreamscythe", "Weaver", "Morphaz", "Hazzas", "Shade of Eranikus"},
+  ["Blackrock Depths"] = {"Lord Roccor", "High Interrogator Gerstahn", "Houndmaster Grebmar", "Pyromancer Loregrain", "Lord Incendius", "Warder Stilgiss", "Fineous Darkvire", "Bael'Gar", "General Angerforge", "Golem Lord Argelmach", "Hurley Blackbreath", "Phalanx", "Plugger Spazzring", "Ambassador Flamelash", "Doom'rel", "Magmus", "Emperor Dagran Thaurissan"},
+  ["Dire Maul East (Warpwood Quarter)"] = {"Pusillin", "Zevrim Thornhoof", "Hydrospawn", "Lethtendris", "Alzzin the Wildshaper"},
+  ["Lower Blackrock Spire"] = {"Highlord Omokk", "Shadow Hunter Vosh'gajin", "War Master Voone", "Mother Smolderweb", "Urok Doomhowl", "Quartermaster Zigris", "Halycon", "Gizrul the Slavener", "Overlord Wyrmthalak"},
+  ["Blackmaw Hold"] = {"Withermaw", "Impaan the Imprisoner", "Elder Shaman Bloodmane", "Bonesnout the Unbroken", "Varrox Bleakhoof", "Blackmaw Behemoth", "Unbound Spirit"},
+  ["Dire Maul West (Capital Gardens)"] = {"Tendris Warpwood", "Illyanna Ravenoak", "Magister Kalendris", "Immol'thar", "Prince Tortheldrin"},
+  ["Dire Maul North (Gordok Commons)"] = {"Guard Mol'dar", "Stomper Kreeg", "Guard Fengus", "Guard Slip'kik", "Captain Kromcrush", "Cho'Rush the Observer", "King Gordok"},
+  ["Shaper's Terrace"] = {"Titanosaur", "Ravasaur Hunters", "Thunderhoof", "Venomridge", "Direhorn Matriarch", "Cinder", "Snowtalon", "Bolt", "Vitrix", "Nanaya"},
+  ["Stratholme Main Gate"] = {"The Unforgiven", "Timmy the Cruel", "Cannon Master Willey", "Archivist Galford", "Balnazzar"},
+  ["Stratholme Service Gate"] = {"Magistrate Barthilas", "Baroness Anastari", "Nerub'enkan", "Maleki the Pallid", "Ramstein the Gorger", "Baron Rivendare"},
+  ["Scholomance"] = {"Kirtonos the Herald", "Jandice Barov", "Rattlegore", "Marduk Blackpool", "Vectus", "Ras Frostwhisper", "Instructor Malicia", "Doctor Theolen Krastinov", "Lorekeeper Polkelt", "The Ravenian", "Lord Alexei Barov", "Lady Illucia Barov", "Darkmaster Gandling"},
+  ["Upper Blackrock Spire"] = {"Pyroguard Emberseer", "Warchief Rend Blackhand", "The Beast", "General Drakkisath"},
+}
 local IS_DUNGEON = {}
 for _, d in ipairs(DUNGEONS) do IS_DUNGEON[d[1]] = d end
+local IS_BOSS = {} -- IS_BOSS[dungeon][boss] = true
+for d, list in pairs(BOSSES) do IS_BOSS[d] = {}; for _, b in ipairs(list) do IS_BOSS[d][b] = true end end
 
--- DB.chars[name] = {player, class, race, faction, level, t = last change, runs = {[dungeon] = t}}
--- A run's t is positive when it's done and negative when it was unmarked. The larger |t| wins, so unmarks also spread.
+-- DB.chars[name] = {player, class, race, faction, level, t = last change, runs = {[dungeon] = t}, bosses = {[dungeon] = {[boss] = t}}}
+-- A run's t is a manual mark: positive = done, negative = unmarked. The larger |t| wins, so unmarks also spread.
+-- Boss kills only ever add up. A dungeon counts as done when the newest of (manual mark, last kill) says so.
 local DB
 local function me() return GetUnitName("player", true) end -- WoW Forever: "First Last"; UnitName alone gives only the first name
 local function okText(s) return s and #s > 0 and #s <= 48 and not s:find("|", 1, true) end
@@ -29,6 +72,7 @@ local function mergeChar(db, name, info)
   local c = db.chars[name]
   if c and c.t >= info.t then return false end
   info.runs = c and c.runs or {}
+  info.bosses = c and c.bosses or {}
   db.chars[name] = info
   return true
 end
@@ -42,6 +86,28 @@ local function mergeRun(db, name, dungeon, t)
   return true
 end
 
+local function mergeBoss(db, name, dungeon, boss, t)
+  local c = db.chars[name]
+  if not c then return false end
+  local set = c.bosses[dungeon] or {}
+  if set[boss] and set[boss] >= t then return false end
+  set[boss] = t; c.bosses[dungeon] = set
+  return true
+end
+
+-- Returns killed, done, total. Only bosses in BOSSES count, so a rare kill can't fill in for a missing boss.
+local function progress(c, dungeon)
+  local list, killed, last = IS_BOSS[dungeon], 0, 0
+  for boss, t in pairs(c.bosses[dungeon] or {}) do
+    if not list or list[boss] then killed = killed + 1 end
+    last = math.max(last, t)
+  end
+  local total = BOSSES[dungeon] and #BOSSES[dungeon] or killed
+  local r = c.runs[dungeon]
+  if r and math.abs(r) >= last then return killed, r > 0, total end -- a manual mark newer than the last kill wins
+  return killed, killed > 0 and killed >= total, total
+end
+
 do -- self-check for the merge rules
   local db = {chars = {}}
   assert(mergeChar(db, "A", {t = 5, level = 10}))
@@ -50,6 +116,16 @@ do -- self-check for the merge rules
   assert(mergeChar(db, "A", {t = 7, level = 11}) and db.chars.A.runs.Deadmines == 6, "runs must survive a newer record")
   assert(mergeRun(db, "A", "Deadmines", -8) and not mergeRun(db, "A", "Deadmines", 7), "a newer unmark must win")
   assert(not mergeRun(db, "B", "Deadmines", 9), "unknown character must be ignored")
+  assert(mergeBoss(db, "A", "Wailing Caverns", "Kresh", 10) and not mergeBoss(db, "A", "Wailing Caverns", "Kresh", 9))
+  local c = db.chars.A
+  mergeBoss(db, "A", "Wailing Caverns", "Deviate Faerie Dragon", 10)
+  assert(progress(c, "Wailing Caverns") == 1, "a rare doesn't count")
+  for i, b in ipairs(BOSSES["Wailing Caverns"]) do mergeBoss(db, "A", "Wailing Caverns", b, 10 + i) end
+  assert(select(2, progress(c, "Wailing Caverns")), "done = all bosses")
+  c.runs["Wailing Caverns"] = -100
+  assert(not select(2, progress(c, "Wailing Caverns")), "a newer unmark beats the kills")
+  mergeBoss(db, "A", "Wailing Caverns", "Kresh", 101)
+  assert(select(2, progress(c, "Wailing Caverns")), "a newer kill beats the unmark")
 end
 
 -- Sending. shortcut: 1 message/sec stays under the client's addon-message throttle; a big guild takes a minute to sync.
@@ -85,6 +161,16 @@ local function sendChar(name, chs)
     msg = msg .. part
   end
   if msg ~= head then send(msg, chs) end
+  for d, set in pairs(c.bosses) do
+    local bhead = "B\t" .. name .. "\t" .. d
+    msg = bhead
+    for boss, t in pairs(set) do
+      local part = "\t" .. boss .. "=" .. t
+      if #msg + #part > 250 then send(msg, chs); msg = bhead end
+      msg = msg .. part
+    end
+    if msg ~= bhead then send(msg, chs) end
+  end
 end
 
 local function sendMine(chs)
@@ -127,6 +213,22 @@ local bodyHost = CreateFrame("Frame", nil, bodyScroll)
 bodyHost:SetSize(280, 1); bodyScroll:SetScrollChild(bodyHost)
 local rowText = {} -- one line per character: a single multi-line string only drew its first line
 
+-- Hovering a row lists the selected dungeon's bosses for that character: killed in green, still alive in grey,
+-- then any other bosses they killed there (rares) in white.
+local function showKills(row)
+  local set = DB.chars[row.char] and DB.chars[row.char].bosses[selected] or {}
+  GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(row.char .. " - " .. selected)
+  for _, boss in ipairs(BOSSES[selected] or {}) do
+    if set[boss] then GameTooltip:AddLine(boss, 0.25, 1, 0.25) else GameTooltip:AddLine(boss, 0.5, 0.5, 0.5) end
+  end
+  local extra = {}
+  for boss in pairs(set) do if not (IS_BOSS[selected] or {})[boss] then extra[#extra + 1] = boss end end
+  table.sort(extra)
+  for _, boss in ipairs(extra) do GameTooltip:AddLine(boss, 1, 1, 1) end
+  GameTooltip:Show()
+end
+
 local markBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 markBtn:SetSize(170, 22); markBtn:SetPoint("BOTTOMRIGHT", -12, 12)
 
@@ -147,14 +249,15 @@ local buttons = {}
 local renderTrack -- the tracking panel, defined below
 local function render()
   if not frame:IsShown() then return end
-  local myRuns, lvl, shown = DB.chars[me()].runs, DB.chars[me()].level, 0
+  local mine, lvl, shown = DB.chars[me()], DB.chars[me()].level, 0
   rangeBtn:SetText(showAll and "Show my range" or "Show all ranges")
   for i, b in ipairs(buttons) do
-    local d, t = DUNGEONS[i], myRuns[DUNGEONS[i][1]]
+    local d = DUNGEONS[i]
+    local _, done = progress(mine, d[1])
     local visible = showAll or (lvl >= d[2] and lvl <= d[3])
     b:SetShown(visible)
     if visible then b:SetPoint("TOPLEFT", 0, -shown * 18); shown = shown + 1 end
-    b:SetText(("%s%d-%d  %s%s"):format((t and t > 0) and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " or "", d[2], d[3], d[1], d[4] and " |cffffd100New|r" or ""))
+    b:SetText(("%s%d-%d  %s%s"):format(done and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " or "", d[2], d[3], d[1], d[4] and " |cffffd100New|r" or ""))
     if d[1] == selected then b:LockHighlight() else b:UnlockHighlight() end
   end
   list:SetHeight(math.max(shown * 18, 1))
@@ -174,10 +277,11 @@ local function render()
     local hidden = (DB.inRangeOnly and (c.level < d[2] or c.level > d[3]))
       or (tracking and not DB.tracked[n] and c.player ~= DB.player) -- tracking only narrows down other people
     if not hidden then
-      local t = c.runs[selected]
-      local done = t and t > 0
-      rows[#rows + 1] = ("%s - %s (%d %s)  %s"):format(c.player, n, c.level, c.class,
-        done and ("|cff40ff40Done " .. date("%Y-%m-%d", t) .. "|r") or "|cffff6060Needs it|r")
+      local killed, done, total = progress(c, selected)
+      local count = total > 0 and (" %d/%d bosses"):format(killed, total) or ""
+      rows[#rows + 1] = {char = n, text = ("%s - %s (%d %s)  %s"):format(c.player, n, c.level, c.class,
+        done and ("|cff40ff40Done" .. count .. "|r") or killed > 0 and ("|cffffd100In progress" .. count .. "|r")
+        or ("|cffff6060Needs it" .. count .. "|r"))}
       if not done and not seen[c.player] and c.player ~= DB.player then -- only others decide whether you can solo it
         seen[c.player] = true; needers[#needers + 1] = c.player
       end
@@ -186,19 +290,21 @@ local function render()
   header:SetText(selected .. (tracking and "  |cff999999(tracked only)|r" or "") .. "\n" .. (#needers > 0 and ("|cffff6060Still needed by: " .. table.concat(needers, ", ") .. ". Ask before you solo it.|r")
     or "|cff40ff40Everyone has done it. Go solo.|r"))
   for i, r in ipairs(rows) do
-    local fs = rowText[i]
-    if not fs then
-      fs = bodyHost:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      fs:SetPoint("TOPLEFT", 0, -(i - 1) * 14); fs:SetWidth(280); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
-      rowText[i] = fs
+    local row = rowText[i]
+    if not row then
+      row = CreateFrame("Frame", nil, bodyHost)
+      row:SetPoint("TOPLEFT", 0, -(i - 1) * 14); row:SetSize(280, 14); row:EnableMouse(true)
+      row:SetScript("OnEnter", showKills); row:SetScript("OnLeave", GameTooltip_Hide)
+      row.fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      row.fs:SetAllPoints(); row.fs:SetJustifyH("LEFT"); row.fs:SetWordWrap(false)
+      rowText[i] = row
     end
-    fs:SetText(r); fs:Show()
+    row.char = r.char; row.fs:SetText(r.text); row:Show()
   end
   for i = #rows + 1, #rowText do rowText[i]:Hide() end
   bodyHost:SetHeight(math.max(#rows * 14, 1))
   bodyScroll:UpdateScrollChildRect(); bodyHost:Hide(); bodyHost:Show() -- the scroll frame doesn't redraw a changed child on its own
-  local t = DB.chars[me()].runs[selected]
-  markBtn:SetText((t and t > 0) and "Unmark" or "Mark done")
+  markBtn:SetText(select(2, progress(mine, selected)) and "Unmark" or "Mark done")
   renderTrack()
 end
 
@@ -218,6 +324,7 @@ local function setRun(dungeon, done)
   local c = DB.chars[me()]
   local old = c.runs[dungeon]
   local t = math.max(time(), old and math.abs(old) + 1 or 0) -- always newer than the last change, even within one second
+  for _, k in pairs(c.bosses[dungeon] or {}) do t = math.max(t, k) end
   c.runs[dungeon] = done and t or -t
   sendChar(me())
   render()
@@ -310,8 +417,7 @@ trackBtn:SetScript("OnClick", function() track:SetShown(not track:IsShown()) end
 levelCheck:SetScript("OnClick", function(self) DB.inRangeOnly = self:GetChecked() and true or nil; render() end)
 
 markBtn:SetScript("OnClick", function()
-  local old = DB.chars[me()].runs[selected]
-  setRun(selected, not (old and old > 0))
+  setRun(selected, not select(2, progress(DB.chars[me()], selected)))
 end)
 
 frame:SetScript("OnShow", function()
@@ -344,6 +450,11 @@ local function onMessage(msg, channel, sender)
     if okText(f[3]) and okText(f[4]) and okText(f[5]) and okText(f[6]) and level and level >= 1 and level <= 60 and t then
       changed = mergeChar(DB, name, {player = f[3], class = f[4], race = f[5], faction = f[6], level = math.floor(level), t = t})
     end
+  elseif f[1] == "B" and IS_DUNGEON[f[3]] then
+    for i = 4, #f do
+      local boss, t = f[i]:match("^(.+)=(%d+)$")
+      if okText(boss) and tonumber(t) then changed = mergeBoss(DB, name, f[3], boss, tonumber(t)) or changed end
+    end
   elseif f[1] == "R" then
     for i = 3, #f do
       local d, t = f[i]:match("^(.-)=(%-?%d+)$")
@@ -364,6 +475,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     DB = LockoutBoardDB
     DB.chars, DB.mine, DB.tracked = DB.chars or {}, DB.mine or {}, DB.tracked or {}
     DB.player = DB.player or me()
+    for _, c in pairs(DB.chars) do c.bosses = c.bosses or {} end -- saved before boss tracking existed
     local first = UnitName("player") -- older versions saved characters under the first name only: move that record
     if first ~= me() and DB.mine[first] and DB.chars[first] then
       DB.chars[me()] = DB.chars[me()] or DB.chars[first]
@@ -377,13 +489,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "GROUP_JOINED" then
     local chs = {IsInRaid() and "RAID" or "PARTY"}
     sendMine(chs); send("H", chs)
-  elseif event == "ENCOUNTER_END" then -- any boss kill inside a listed dungeon counts as a run
-    local success = select(5, ...)
+  elseif event == "ENCOUNTER_END" then -- record every boss killed inside a listed dungeon
+    local _, boss, _, _, success = ...
     local inside = GetInstanceInfo()
-    local old = IS_DUNGEON[inside] and DB.chars[me()].runs[inside]
-    if success == 1 and IS_DUNGEON[inside] and not (old and old > 0) then
-      setRun(inside, true)
-      print("Lockout Board: marked " .. inside .. " done for " .. me() .. ".")
+    if success == 1 and IS_DUNGEON[inside] and okText(boss) and mergeBoss(DB, me(), inside, boss, time()) then
+      sendChar(me()); render()
+      local killed, _, total = progress(DB.chars[me()], inside)
+      print(("Lockout Board: %s down in %s (%d of %d bosses)."):format(boss, inside, killed, total))
     end
   elseif event == "CHAT_MSG_ADDON" then
     local prefix, msg, channel, sender = ...
