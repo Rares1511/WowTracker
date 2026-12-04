@@ -219,15 +219,23 @@ C_Timer.NewTicker(1, function()
   -- 3/8 = throttled, 11 = addon messages are locked down (combat or a boss fight in an instance): keep it and retry
   if r == 3 or r == 8 or r == 11 then return end
   table.remove(queue, 1)
+  if r == 5 or r == 10 then return end -- left the group / guild before it went out: nobody left to send it to
   if r == false or (type(r) == "number" and r ~= 0) then -- older clients return a boolean, newer a result code (0 = sent)
     print(("Lockout Board: the game refused a %s message (code %s)."):format(m[2], tostring(r)))
   end
 end)
 
+-- A group you made yourself talks on PARTY/RAID; a Dungeon Finder group only on INSTANCE_CHAT (PARTY gives code 5 there).
+local HOME, INSTANCE = LE_PARTY_CATEGORY_HOME or 1, LE_PARTY_CATEGORY_INSTANCE or 2
+local function groupChannel()
+  if IsInRaid(HOME) then return "RAID" elseif IsInGroup(HOME) then return "PARTY" end
+  if IsInGroup(INSTANCE) then return "INSTANCE_CHAT" end
+end
+
 local function groupChannels()
   local chs = {}
   if IsInGuild() then chs[#chs + 1] = "GUILD" end
-  if IsInRaid() then chs[#chs + 1] = "RAID" elseif IsInGroup() then chs[#chs + 1] = "PARTY" end
+  chs[#chs + 1] = groupChannel()
   return chs
 end
 
@@ -711,8 +719,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "PLAYER_LEVEL_UP" then
     if refreshMe((...)) then sendChar(me()); render() end
   elseif event == "GROUP_JOINED" then
-    local chs = {IsInRaid() and "RAID" or "PARTY"}
-    sendMine(chs); send("H", chs)
+    local chs = {groupChannel()}
+    if chs[1] then sendMine(chs); send("H", chs) end
   elseif event == "ENCOUNTER_END" then -- record every boss killed inside a listed dungeon
     local _, boss, _, _, success = ...
     local inside = GetInstanceInfo()

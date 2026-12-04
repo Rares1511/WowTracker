@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.1
+
+*Released 2026-12-05*
+
+### Fixed
+- *"The game refused a PARTY message (code 5)"* spam in chat. Dungeon Finder groups now sync over the instance channel, the only one the game allows there, and messages left over after you leave a group or guild are dropped quietly.
+
 ## v1.4
 
 *Released 2026-12-04*
