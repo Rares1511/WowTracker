@@ -8,10 +8,21 @@ Lockout Board keeps a shared list of which dungeons each character in your guild
 
 - **Boss progress:** every boss you kill in a dungeon is recorded, and the board shows each character's progress, for example *In progress 3/7 bosses*. A dungeon counts as **Done** once all its bosses are dead. Every dungeon knows its full boss list, so the count is right from the first kill. You can still mark or unmark a dungeon yourself with one click.
 - **See exactly which bosses are left:** hover over a character to see the dungeon's bosses, with the ones they killed in green and the ones still alive in grey.
+- **Find a dungeon fast:** search by dungeon name or by boss name, for example *whitemane* finds Scarlet Cathedral.
 - **Shared with your guild and group:** everyone who has the addon shares their characters over guild and party/raid chat in the background. Each person keeps a copy, so the board also shows players who are offline.
 - **A clear answer:** select a dungeon and the board tells you *"Still needed by: …"* or *"Everyone has done it. Go solo."*
 - **Your level range:** the list shows only dungeons in your level range, like the Dungeon Finder. Press *Show all ranges* to see all of them, and tick *Only levels in range* to hide characters that are too low or too high for the dungeon.
 - **New WoW Forever dungeons** are included and tagged **New**.
+
+## Runs panel
+
+Click **Runs...** on the board to see your last 5 runs of the selected dungeon:
+
+- **Kill times:** when each boss died, timed from when you entered, how long since the previous boss, and your total clear time.
+- **Loot:** the green-or-better items each boss dropped, plus the trash loot of that run.
+- **Rares:** rares you killed and looted get their own section with their drops. They never count as bosses.
+
+Click a run to open or close it. Runs are saved only on your computer.
 
 ## Players panel
 

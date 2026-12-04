@@ -34,17 +34,17 @@ local BOSSES = {
   ["Gnomeregan"] = {"Grubbis", "Viscous Fallout", "Electrocutioner 6000", "Crowd Pummeler 9-60", "Mekgineer Thermaplugg"},
   ["Scarlet Graveyard"] = {"Interrogator Vishas", "Bloodmage Thalnos"},
   ["Scarlet Library"] = {"Houndmaster Loksey", "Arcanist Doan"},
-  ["The Drowned City"] = {"Zul'Alai", "Var'Taka", "Captain Dreadrise", "Primeval Elemental", "Min'loth the Serpent"},
+  ["The Drowned City"] = {"Zul'Alai", "Var'Taka", "Captain Dreadrise", "Deathless Guardians", "Primeval Elemental", "Min'loth the Serpent"},
   ["Scarlet Armory"] = {"Herod"},
   ["Razorfen Downs"] = {"Tuten'kash", "Mordresh Fire Eye", "Glutton", "Plaguemaw the Rotting", "Amnennar the Coldbringer"},
   ["Scarlet Cathedral"] = {"High Inquisitor Fairbanks", "High Inquisitor Whitemane"},
-  ["Krol'dok Stronghold"] = {"Slavecrusher Grox", "Twilight Commander Zarmok", "War Handler Ashka", "Nar'gurk", "Overlord Mugg"},
-  ["Uldaman"] = {"Revelosh", "Ironaya", "Obsidian Sentinel", "Ancient Stone Keeper", "Galgann Firehammer", "Grimlok", "Archaedas"},
+  ["Krol'dok Stronghold"] = {"Slavecrusher Grox", "Twilight Commander Zarmok", "Nar'gurk", "Overseer Mugg", "Handler Ashka"},
+  ["Uldaman"] = {"Revelosh", "The Lost Dwarves", "Ironaya", "Obsidian Sentinel", "Ancient Stone Keeper", "Galgann Firehammer", "Grimlok", "Archaedas"},
   ["Zul'Farrak"] = {"Antu'sul", "Theka the Martyr", "Witch Doctor Zum'rah", "Nekrum Gutchewer", "Shadowpriest Sezz'ziz", "Hydromancer Velratha", "Gahz'rilla", "Chief Ukorz Sandscalp"},
   ["Maraudon"] = {"Noxxion", "Razorlash", "Lord Vyletongue", "Celebras the Cursed", "Landslide", "Tinkerer Gizlock", "Rotgrip", "Princess Theradras"},
   ["Alcaz Prison"] = {"Overseer Wrex", "Tidemistress Ca'zass", "Katerina the Cleaner", "The Questioner", "Blazeroar"},
-  ["Sunken Temple"] = {"Atal'alarion", "Atal'ai Defenders", "Jammal'an the Prophet", "Dreamscythe", "Weaver", "Morphaz", "Hazzas", "Shade of Eranikus"},
-  ["Blackrock Depths"] = {"Lord Roccor", "High Interrogator Gerstahn", "Houndmaster Grebmar", "Pyromancer Loregrain", "Lord Incendius", "Warder Stilgiss", "Fineous Darkvire", "Bael'Gar", "General Angerforge", "Golem Lord Argelmach", "Hurley Blackbreath", "Phalanx", "Plugger Spazzring", "Ambassador Flamelash", "Doom'rel", "Magmus", "Emperor Dagran Thaurissan"},
+  ["Sunken Temple"] = {"Atal'alarion", "Atal'ai Defenders", "Avatar of Hakkar", "Jammal'an the Prophet", "Dreamscythe", "Weaver", "Morphaz", "Hazzas", "Shade of Eranikus"},
+  ["Blackrock Depths"] = {"Lord Roccor", "High Interrogator Gerstahn", "Ring of Law", "Houndmaster Grebmar", "Pyromancer Loregrain", "Lord Incendius", "Warder Stilgiss", "The Vault", "Fineous Darkvire", "Bael'Gar", "General Angerforge", "Golem Lord Argelmach", "Hurley Blackbreath", "Ribbly Screwspigot", "Phalanx", "Plugger Spazzring", "Ambassador Flamelash", "The Seven", "Magmus", "Emperor Dagran Thaurissan"},
   ["Dire Maul East (Warpwood Quarter)"] = {"Pusillin", "Zevrim Thornhoof", "Hydrospawn", "Lethtendris", "Alzzin the Wildshaper"},
   ["Lower Blackrock Spire"] = {"Highlord Omokk", "Shadow Hunter Vosh'gajin", "War Master Voone", "Mother Smolderweb", "Urok Doomhowl", "Quartermaster Zigris", "Halycon", "Gizrul the Slavener", "Overlord Wyrmthalak"},
   ["Blackmaw Hold"] = {"Withermaw", "Impaan the Imprisoner", "Elder Shaman Bloodmane", "Bonesnout the Unbroken", "Varrox Bleakhoof", "Blackmaw Behemoth", "Unbound Spirit"},
@@ -60,6 +60,18 @@ local IS_DUNGEON = {}
 for _, d in ipairs(DUNGEONS) do IS_DUNGEON[d[1]] = d end
 local IS_BOSS = {} -- IS_BOSS[dungeon][boss] = true
 for d, list in pairs(BOSSES) do IS_BOSS[d] = {}; for _, b in ipairs(list) do IS_BOSS[d][b] = true end end
+
+-- The game can report one instance name for several listed wings ("Scarlet Monastery" for all four, it seems), so a
+-- kill there is placed by its boss name (no boss is in two lists); later kills and loot go to that same wing.
+local BOSS_DUNGEON = {} -- [boss] = dungeon
+for d, list in pairs(BOSSES) do for _, b in ipairs(list) do BOSS_DUNGEON[b] = d end end
+local wing = {} -- {instance, dungeon}: which listed dungeon the current instance turned out to be; reset on zoning
+local function dungeonFor(inside, boss)
+  if IS_DUNGEON[inside] then return inside end
+  local d = boss and BOSS_DUNGEON[boss]
+  if d then wing = {instance = inside, dungeon = d} end
+  return wing.instance == inside and wing.dungeon or nil
+end
 
 -- DB.chars[name] = {player, class, race, faction, level, t = last change, runs = {[dungeon] = t}, bosses = {[dungeon] = {[boss] = t}}}
 -- A run's t is a manual mark: positive = done, negative = unmarked. The larger |t| wins, so unmarks also spread.
@@ -108,6 +120,51 @@ local function progress(c, dungeon)
   return killed, killed > 0 and killed >= total, total
 end
 
+-- Run history, kept on this machine only (not synced): DB.history[char][dungeon] = runs, newest first.
+-- A run is {start = t, kills = {[boss] = seconds into the run}, done = seconds into the run once every listed boss is dead,
+-- rares = {[name] = seconds into the run}, loot = {[boss or rare] = {item links}, [TRASH] = {links from everything else}}}.
+-- Rares are only listed with the run: they never count as bosses.
+local KEEP_RUNS = 5 -- per character and dungeon
+local TRASH = "\0trash" -- loot key for non-boss drops; can't clash with a boss name
+
+-- A kill joins the newest run unless that run is finished, already has this boss (the instance was reset)
+-- or is over 3 hours old; otherwise a new run starts, timed from when you entered the dungeon.
+local function addKill(runs, dungeon, boss, now, entered)
+  local run = runs[1]
+  if not run or run.done or run.kills[boss] or now - run.start > 3 * 3600 then
+    run = {start = math.min(entered or now, now), kills = {}}
+    table.insert(runs, 1, run)
+  end
+  run.kills[boss] = now - run.start
+  local killed = 0
+  for b in pairs(run.kills) do if IS_BOSS[dungeon] and IS_BOSS[dungeon][b] then killed = killed + 1 end end
+  if BOSSES[dungeon] and killed == #BOSSES[dungeon] then run.done = run.kills[boss] end
+  for i = #runs, KEEP_RUNS + 1, -1 do runs[i] = nil end
+  return run
+end
+
+-- A rare joins the newest run if it's under 3 hours old, finished or not (rares are often killed after the last boss).
+local function addRare(runs, name, now, entered)
+  local run = runs[1]
+  if not run or now - run.start > 3 * 3600 then
+    run = {start = math.min(entered or now, now), kills = {}}
+    table.insert(runs, 1, run)
+    for i = #runs, KEEP_RUNS + 1, -1 do runs[i] = nil end
+  end
+  run.rares = run.rares or {}
+  run.rares[name] = run.rares[name] or math.max(now - run.start, 0)
+  return run
+end
+
+local function addLoot(run, boss, link)
+  run.loot = run.loot or {}
+  local items = run.loot[boss] or {}; run.loot[boss] = items
+  for _, l in ipairs(items) do if l == link then return end end -- reopening the corpse lists the same items again
+  items[#items + 1] = link
+end
+
+local function clock(s) return ("%d:%02d"):format(math.floor(s / 60), s % 60) end
+
 do -- self-check for the merge rules
   local db = {chars = {}}
   assert(mergeChar(db, "A", {t = 5, level = 10}))
@@ -126,14 +183,42 @@ do -- self-check for the merge rules
   assert(not select(2, progress(c, "Wailing Caverns")), "a newer unmark beats the kills")
   mergeBoss(db, "A", "Wailing Caverns", "Kresh", 101)
   assert(select(2, progress(c, "Wailing Caverns")), "a newer kill beats the unmark")
+  local runs, sl = {}, BOSSES["Scarlet Library"]
+  local r = addKill(runs, "Scarlet Library", sl[1], 1000, 900)
+  assert(r.start == 900 and r.kills[sl[1]] == 100, "timed from entry")
+  addKill(runs, "Scarlet Library", sl[2], 1300, 900)
+  assert(#runs == 1 and r.done == 400, "last boss finishes the run")
+  addKill(runs, "Scarlet Library", sl[1], 2000, 1950)
+  assert(#runs == 2 and runs[1].start == 1950, "a finished run starts a new one")
+  addKill(runs, "Scarlet Library", sl[1], 2100, 1950)
+  assert(#runs == 3, "a repeated boss means a reset instance")
+  for i = 1, 4 do addKill(runs, "Scarlet Library", sl[1], 3000 + i, 3000) end
+  assert(#runs == KEEP_RUNS and runs[1].start == 3000, "only the last runs are kept")
+  addLoot(r, sl[1], "x"); addLoot(r, sl[1], "x"); addLoot(r, sl[1], "y")
+  assert(#r.loot[sl[1]] == 2, "loot is listed once")
+  local rr = {}
+  addKill(rr, "Scarlet Library", sl[1], 1000, 900); addKill(rr, "Scarlet Library", sl[2], 1100, 900)
+  assert(addRare(rr, "Rare", 1200, 900) == rr[1] and rr[1].rares.Rare == 300, "a rare after the last boss joins that run")
+  assert(#rr == 1 and rr[1].kills.Rare == nil, "a rare is not a boss kill")
+  addRare(rr, "Rare", 1200 + 4 * 3600, 1200 + 4 * 3600)
+  assert(#rr == 2, "a rare hours later starts a new run")
+  assert(dungeonFor("Deadmines", "Anyone") == "Deadmines", "a listed name is used as is")
+  assert(dungeonFor("Scarlet Monastery") == nil, "no wing known before a listed boss dies")
+  assert(dungeonFor("Scarlet Monastery", "High Inquisitor Whitemane") == "Scarlet Cathedral", "placed by boss")
+  assert(dungeonFor("Scarlet Monastery", "Some Rare") == "Scarlet Cathedral", "later kills follow the wing")
+  assert(dungeonFor("Somewhere Else", "Some Rare") == nil, "another instance doesn't")
+  wing = {}
 end
 
 -- Sending. shortcut: 1 message/sec stays under the client's addon-message throttle; a big guild takes a minute to sync.
 local queue = {}
 C_Timer.NewTicker(1, function()
-  local m = table.remove(queue, 1)
+  local m = queue[1]
   if not m then return end
   local r = C_ChatInfo.SendAddonMessage(PREFIX, m[1], m[2])
+  -- 3/8 = throttled, 11 = addon messages are locked down (combat or a boss fight in an instance): keep it and retry
+  if r == 3 or r == 8 or r == 11 then return end
+  table.remove(queue, 1)
   if r == false or (type(r) == "number" and r ~= 0) then -- older clients return a boolean, newer a result code (0 = sent)
     print(("Lockout Board: the game refused a %s message (code %s)."):format(m[2], tostring(r)))
   end
@@ -200,7 +285,12 @@ local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 title:SetPoint("TOP", 0, -5); title:SetText("Lockout Board")
 
 local listScroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-listScroll:SetPoint("TOPLEFT", 12, -32); listScroll:SetPoint("BOTTOMLEFT", 12, 40); listScroll:SetWidth(220)
+listScroll:SetPoint("TOPLEFT", 12, -58); listScroll:SetPoint("BOTTOMLEFT", 12, 40); listScroll:SetWidth(220)
+-- Searching shows matching dungeons of every level range, by dungeon or boss name.
+local dungeonSearch = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+dungeonSearch:SetSize(214, 20); dungeonSearch:SetPoint("TOPLEFT", 18, -30); dungeonSearch:SetAutoFocus(false)
+local dungeonHint = dungeonSearch:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+dungeonHint:SetPoint("LEFT", 2, 0); dungeonHint:SetText("Search dungeons or bosses")
 local list = CreateFrame("Frame", nil, listScroll)
 list:SetSize(220, #DUNGEONS * 18); listScroll:SetScrollChild(list)
 
@@ -214,23 +304,43 @@ bodyHost:SetSize(280, 1); bodyScroll:SetScrollChild(bodyHost)
 local rowText = {} -- one line per character: a single multi-line string only drew its first line
 
 -- Hovering a row lists the selected dungeon's bosses for that character: killed in green, still alive in grey,
--- then any other bosses they killed there (rares) in white.
+-- then any other encounter bosses they killed there in white. Your own characters also show the latest run's
+-- split time next to each boss, its rares in purple, and their recent runs below.
 local function showKills(row)
   local set = DB.chars[row.char] and DB.chars[row.char].bosses[selected] or {}
+  local runs = DB.history[row.char] and DB.history[row.char][selected] or {}
+  local splits = runs[1] and runs[1].kills or {}
+  local function line(boss, r, g, b)
+    GameTooltip:AddDoubleLine(boss, splits[boss] and clock(splits[boss]) or "", r, g, b, r, g, b)
+  end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:AddLine(row.char .. " - " .. selected)
   for _, boss in ipairs(BOSSES[selected] or {}) do
-    if set[boss] then GameTooltip:AddLine(boss, 0.25, 1, 0.25) else GameTooltip:AddLine(boss, 0.5, 0.5, 0.5) end
+    if set[boss] then line(boss, 0.25, 1, 0.25) else line(boss, 0.5, 0.5, 0.5) end
   end
   local extra = {}
   for boss in pairs(set) do if not (IS_BOSS[selected] or {})[boss] then extra[#extra + 1] = boss end end
   table.sort(extra)
-  for _, boss in ipairs(extra) do GameTooltip:AddLine(boss, 1, 1, 1) end
+  for _, boss in ipairs(extra) do line(boss, 1, 1, 1) end
+  local rares = {}
+  for name in pairs(runs[1] and runs[1].rares or {}) do rares[#rares + 1] = name end
+  table.sort(rares, function(a, b) return runs[1].rares[a] < runs[1].rares[b] end)
+  if rares[1] then GameTooltip:AddLine(" "); GameTooltip:AddLine("Rares (last run)") end
+  for _, name in ipairs(rares) do
+    GameTooltip:AddDoubleLine(name, clock(runs[1].rares[name]), 0.64, 0.21, 0.93, 0.64, 0.21, 0.93)
+  end
+  if runs[1] then GameTooltip:AddLine(" "); GameTooltip:AddLine("Recent runs") end
+  for _, r in ipairs(runs) do
+    local n = 0
+    for _ in pairs(r.kills) do n = n + 1 end
+    GameTooltip:AddDoubleLine(date("%b %d %H:%M", r.start), r.done and ("|cff40ff40" .. clock(r.done) .. "|r")
+      or ("|cffffd100%d kills, unfinished|r"):format(n), 1, 1, 1, 1, 1, 1)
+  end
   GameTooltip:Show()
 end
 
 local markBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-markBtn:SetSize(170, 22); markBtn:SetPoint("BOTTOMRIGHT", -12, 12)
+markBtn:SetSize(100, 22); markBtn:SetPoint("BOTTOMRIGHT", -12, 12)
 
 -- Like the Dungeon Finder: only dungeons in your level range, unless "Show all ranges" is on.
 local showAll = false
@@ -243,18 +353,26 @@ local levelLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmal
 levelLabel:SetPoint("LEFT", levelCheck, "RIGHT", 0, 1); levelLabel:SetText("Only levels in range")
 
 local trackBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-trackBtn:SetSize(80, 22); trackBtn:SetPoint("BOTTOMRIGHT", -190, 12); trackBtn:SetText("Players...")
+trackBtn:SetSize(80, 22); trackBtn:SetPoint("BOTTOMRIGHT", -116, 12); trackBtn:SetText("Players...")
+local runsBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+runsBtn:SetSize(70, 22); runsBtn:SetPoint("BOTTOMRIGHT", -200, 12); runsBtn:SetText("Runs...")
 
 local buttons = {}
-local renderTrack -- the tracking panel, defined below
+local renderTrack, renderRuns -- the side panels, defined below
 local function render()
   if not frame:IsShown() then return end
   local mine, lvl, shown = DB.chars[me()], DB.chars[me()].level, 0
+  local q = dungeonSearch:GetText():lower()
+  dungeonHint:SetShown(q == "")
   rangeBtn:SetText(showAll and "Show my range" or "Show all ranges")
   for i, b in ipairs(buttons) do
     local d = DUNGEONS[i]
     local _, done = progress(mine, d[1])
     local visible = showAll or (lvl >= d[2] and lvl <= d[3])
+    if q ~= "" then -- a search matches the dungeon's name or any of its bosses
+      visible = d[1]:lower():find(q, 1, true) ~= nil
+      for _, boss in ipairs(BOSSES[d[1]] or {}) do visible = visible or boss:lower():find(q, 1, true) ~= nil end
+    end
     b:SetShown(visible)
     if visible then b:SetPoint("TOPLEFT", 0, -shown * 18); shown = shown + 1 end
     b:SetText(("%s%d-%d  %s%s"):format(done and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " or "", d[2], d[3], d[1], d[4] and " |cffffd100New|r" or ""))
@@ -305,7 +423,7 @@ local function render()
   bodyHost:SetHeight(math.max(#rows * 14, 1))
   bodyScroll:UpdateScrollChildRect(); bodyHost:Hide(); bodyHost:Show() -- the scroll frame doesn't redraw a changed child on its own
   markBtn:SetText(select(2, progress(mine, selected)) and "Unmark" or "Mark done")
-  renderTrack()
+  renderTrack(); renderRuns()
 end
 
 for i, d in ipairs(DUNGEONS) do
@@ -341,11 +459,13 @@ local function setPlayer(name)
 end
 
 local function forget(name)
-  DB.chars[name], DB.mine[name], DB.tracked[name] = nil, nil, nil
+  DB.chars[name], DB.mine[name], DB.tracked[name], DB.history[name] = nil, nil, nil, nil
   render()
   print("Lockout Board: forgot " .. name .. ". If they're someone else's, they come back the next time that player syncs.")
 end
 
+dungeonSearch:SetScript("OnTextChanged", render)
+dungeonSearch:SetScript("OnEscapePressed", dungeonSearch.ClearFocus)
 rangeBtn:SetScript("OnClick", function() showAll = not showAll; render() end)
 
 -- Players panel: set your name, tick the other players' characters you want on the board (nobody ticked = everyone shows), forget old ones.
@@ -414,6 +534,80 @@ search:SetScript("OnTextChanged", renderTrack)
 search:SetScript("OnEscapePressed", search.ClearFocus)
 track:SetScript("OnShow", renderTrack)
 trackBtn:SetScript("OnClick", function() track:SetShown(not track:IsShown()) end)
+-- Runs panel: this character's last runs of the selected dungeon, one line each. Clicking a run expands it: each boss
+-- with when it died (time into the run), how long since the previous kill, and its drops, then the trash loot.
+local runsFrame = CreateFrame("Frame", "LockoutBoardRunsFrame", frame, "BasicFrameTemplateWithInset")
+runsFrame:SetSize(280, 440); runsFrame:SetPoint("TOPRIGHT", frame, "TOPLEFT", -2, 0); runsFrame:Hide()
+local runsTitle = runsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+runsTitle:SetPoint("TOP", 0, -5); runsTitle:SetWidth(240); runsTitle:SetWordWrap(false)
+local runsScroll = CreateFrame("ScrollFrame", nil, runsFrame, "UIPanelScrollFrameTemplate")
+runsScroll:SetPoint("TOPLEFT", 12, -32); runsScroll:SetPoint("BOTTOMRIGHT", -32, 12)
+local runsList = CreateFrame("Frame", nil, runsScroll)
+runsList:SetSize(236, 1); runsScroll:SetScrollChild(runsList)
+local runLines = {}
+local openRun = {} -- [dungeon] = the expanded run, false = all collapsed; unset = the newest is open
+
+function renderRuns()
+  if not runsFrame:IsShown() then return end
+  runsTitle:SetText("Runs - " .. selected)
+  local runs, lines = DB.history[me()] and DB.history[me()][selected] or {}, {}
+  local open = openRun[selected]
+  if open == nil then open = runs[1] end
+  for _, r in ipairs(runs) do
+    local order, drops = {}, 0
+    for boss in pairs(r.kills) do order[#order + 1] = boss end
+    table.sort(order, function(a, b) return r.kills[a] < r.kills[b] end)
+    for _, items in pairs(r.loot or {}) do drops = drops + #items end
+    lines[#lines + 1] = {run = r, text = ("%s %s  %s|cff999999%s|r"):format(r == open and "|cffffd100-|r" or "|cffffd100+|r",
+      date("%b %d %H:%M", r.start), r.done and ("|cff40ff40cleared in " .. clock(r.done) .. "|r")
+        or ("|cffffd100unfinished, %d kills|r"):format(#order), drops > 0 and ("  %d drops"):format(drops) or "")}
+    if r == open then
+      local prev = 0
+      for _, boss in ipairs(order) do
+        local t = r.kills[boss]
+        lines[#lines + 1] = {text = ("    %s  %s |cff999999+%s|r"):format(clock(t), boss, clock(t - prev))}; prev = t
+        for _, link in ipairs(r.loot and r.loot[boss] or {}) do lines[#lines + 1] = {text = "          " .. link} end
+      end
+      local rares = {}
+      for name in pairs(r.rares or {}) do rares[#rares + 1] = name end
+      table.sort(rares, function(a, b) return r.rares[a] < r.rares[b] end)
+      if rares[1] then lines[#lines + 1] = {text = "    |cffa335eeRares|r"} end
+      for _, name in ipairs(rares) do
+        lines[#lines + 1] = {text = ("    %s  |cffa335ee%s|r"):format(clock(r.rares[name]), name)}
+        for _, link in ipairs(r.loot and r.loot[name] or {}) do lines[#lines + 1] = {text = "          " .. link} end
+      end
+      if r.loot and r.loot[TRASH] then
+        lines[#lines + 1] = {text = "    |cff999999Trash loot|r"}
+        for _, link in ipairs(r.loot[TRASH]) do lines[#lines + 1] = {text = "          " .. link} end
+      end
+    end
+  end
+  if not runs[1] then lines = {{text = "|cff999999No runs here yet on this character.|r"}, {text = "|cff999999Kills are timed from when you zone in.|r"}} end
+  for i, l in ipairs(lines) do
+    local row = runLines[i]
+    if not row then
+      row = CreateFrame("Button", nil, runsList)
+      row:SetPoint("TOPLEFT", 0, -(i - 1) * 14); row:SetSize(236, 14)
+      row.fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      row.fs:SetAllPoints(); row.fs:SetJustifyH("LEFT"); row.fs:SetWordWrap(false)
+      row:SetScript("OnClick", function(self) -- a run's line opens it, or closes it if it's the open one
+        if not self.run then return end
+        local cur = openRun[selected]
+        if cur == nil then cur = (DB.history[me()][selected] or {})[1] end
+        openRun[selected] = cur ~= self.run and self.run or false
+        renderRuns()
+      end)
+      runLines[i] = row
+    end
+    row.run = l.run; row.fs:SetText(l.text); row:Show()
+  end
+  for i = #lines + 1, #runLines do runLines[i]:Hide() end
+  runsList:SetHeight(math.max(#lines * 14, 1))
+  runsScroll:UpdateScrollChildRect(); runsList:Hide(); runsList:Show() -- same redraw fix as the board
+end
+
+runsFrame:SetScript("OnShow", renderRuns)
+runsBtn:SetScript("OnClick", function() runsFrame:SetShown(not runsFrame:IsShown()) end)
 levelCheck:SetScript("OnClick", function(self) DB.inRangeOnly = self:GetChecked() and true or nil; render() end)
 
 markBtn:SetScript("OnClick", function()
@@ -421,8 +615,8 @@ markBtn:SetScript("OnClick", function()
 end)
 
 frame:SetScript("OnShow", function()
-  local inside = GetInstanceInfo()
-  if IS_DUNGEON[inside] then selected = inside end
+  local here = dungeonFor((GetInstanceInfo()))
+  if here then selected = here end
   if not selected then -- the first dungeon this character is still in range for
     local lvl = UnitLevel("player")
     for _, d in ipairs(DUNGEONS) do if lvl <= d[3] then selected = d[1]; break end end
@@ -469,11 +663,41 @@ frame:RegisterEvent("PLAYER_LEVEL_UP")
 frame:RegisterEvent("GROUP_JOINED")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("ENCOUNTER_END")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent("LOOT_OPENED")
+frame:RegisterEvent("ENCOUNTER_START")
+frame:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+local entered -- when we last zoned into a listed dungeon: the run timer's start
+-- Loot is sorted by corpse: the boss1-5 units of a fight are that boss's corpses, everything else is trash.
+-- Forever blocks the combat log for addons, so the boss units are the only way to tell which corpse is a boss.
+local function plain(v) return v and not (issecretvalue and issecretvalue(v)) and v or nil end -- Midnight rules: GUIDs may be secret
+local fightGUIDs = {} -- [guid] = true for the boss units seen this fight
+local function grabBossUnits() for i = 1, 5 do local g = plain(UnitGUID("boss" .. i)); if g then fightGUIDs[g] = true end end end
+local bossCorpse = {} -- [guid] = {run, boss}
+local awaiting -- {run, boss, t}: a kill whose boss units we never saw; the next unknown corpse looted is the boss
+-- Loot and rares from before the wing is known (a shared-name instance, no boss down yet):
+-- {dungeon = instance name, items = {{key, link}}, rares = {[name] = time}}
+local pending = {}
+local function myRuns(d)
+  local mine = DB.history[me()] or {}; DB.history[me()] = mine
+  mine[d] = mine[d] or {}
+  return mine[d]
+end
+-- A looted corpse is a rare if it's your target or under the mouse and the game marks it rare or skull-level.
+local function rareName(guid)
+  for _, unit in ipairs({"target", "mouseover"}) do
+    if guid == plain(UnitGUID(unit)) then
+      local c = plain(UnitClassification(unit))
+      if c == "rare" or c == "rareelite" or c == "worldboss" or plain(UnitLevel(unit)) == -1 then return plain(UnitName(unit)) end
+      return
+    end
+  end
+end
 frame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_LOGIN" then
     LockoutBoardDB = LockoutBoardDB or {}
     DB = LockoutBoardDB
-    DB.chars, DB.mine, DB.tracked = DB.chars or {}, DB.mine or {}, DB.tracked or {}
+    DB.chars, DB.mine, DB.tracked, DB.history = DB.chars or {}, DB.mine or {}, DB.tracked or {}, DB.history or {}
     DB.player = DB.player or me()
     for _, c in pairs(DB.chars) do c.bosses = c.bosses or {} end -- saved before boss tracking existed
     local first = UnitName("player") -- older versions saved characters under the first name only: move that record
@@ -492,11 +716,61 @@ frame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "ENCOUNTER_END" then -- record every boss killed inside a listed dungeon
     local _, boss, _, _, success = ...
     local inside = GetInstanceInfo()
-    if success == 1 and IS_DUNGEON[inside] and okText(boss) and mergeBoss(DB, me(), inside, boss, time()) then
+    local d = okText(boss) and dungeonFor(inside, boss)
+    if success == 1 and d and mergeBoss(DB, me(), d, boss, time()) then
+      local run = addKill(myRuns(d), d, boss, time(), entered)
+      grabBossUnits()
+      awaiting = not next(fightGUIDs) and {run = run, boss = boss, t = GetTime()} or nil
+      for g in pairs(fightGUIDs) do bossCorpse[g] = {run = run, boss = boss} end
+      if pending.dungeon == inside then
+        for name, t in pairs(pending.rares) do addRare(myRuns(d), name, t, entered) end
+        for _, it in ipairs(pending.items) do addLoot(run, it[1], it[2]) end
+      end
+      pending = {}
       sendChar(me()); render()
-      local killed, _, total = progress(DB.chars[me()], inside)
-      print(("Lockout Board: %s down in %s (%d of %d bosses)."):format(boss, inside, killed, total))
+      local killed, _, total = progress(DB.chars[me()], d)
+      print(("Lockout Board: %s down in %s at %s (%d of %d bosses)."):format(boss, d, clock(run.kills[boss]), killed, total))
+      if run.done then print(("Lockout Board: %s cleared in %s."):format(d, clock(run.done))) end
+    elseif success == 1 and okText(boss) and select(2, GetInstanceInfo()) == "party" and not d then
+      -- say so instead of dropping it silently, so a new or renamed dungeon gets noticed
+      print(("Lockout Board: %s died in %s, which isn't on the dungeon list, so it wasn't recorded."):format(boss, inside))
     end
+    fightGUIDs = {}
+  elseif event == "LOOT_OPENED" then
+    local inside, kind = GetInstanceInfo()
+    if kind == "party" then
+      local d = dungeonFor(inside) -- nil before the first boss in a shared-name instance: things wait in pending
+      local runs = d and DB.history[me()] and DB.history[me()][d] or {}
+      local live = runs[1] and not runs[1].done and time() - runs[1].start <= 3 * 3600 and runs[1] -- same rule as addKill
+      local function hold(key, link)
+        if pending.dungeon ~= inside then pending = {dungeon = inside, items = {}, rares = {}} end
+        if link then pending.items[#pending.items + 1] = {key, link} else pending.rares[key] = pending.rares[key] or time() end
+      end
+      for i = 1, GetNumLootItems() do
+        local link, quality = GetLootSlotLink(i), select(5, GetLootSlotInfo(i))
+        local guid = plain(GetLootSourceInfo(i))
+        local corpse = guid and bossCorpse[guid]
+        if guid and not corpse and awaiting and GetTime() - awaiting.t < 120 then
+          bossCorpse[guid], awaiting = awaiting, nil; corpse = bossCorpse[guid]
+        end
+        local rare = guid and not corpse and rareName(guid)
+        local rareRun = rare and d and addRare(myRuns(d), rare, time(), entered)
+        if rare and not d then hold(rare) end
+        if link and quality and quality >= 2 then -- greys and whites aren't worth listing
+          if corpse then addLoot(corpse.run, corpse.boss, link)
+          elseif rareRun then addLoot(rareRun, rare, link)
+          elseif rare then hold(rare, link)
+          elseif live then addLoot(live, TRASH, link)
+          else hold(TRASH, link) end
+        end
+      end
+      render()
+    end
+  elseif event == "ENCOUNTER_START" or event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
+    grabBossUnits()
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    wing = {}
+    if select(2, GetInstanceInfo()) == "party" then entered = time() end
   elseif event == "CHAT_MSG_ADDON" then
     local prefix, msg, channel, sender = ...
     if prefix == PREFIX and DB then onMessage(msg, channel, sender) end
